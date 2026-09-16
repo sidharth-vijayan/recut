@@ -1,0 +1,84 @@
+# Recut — Future Scope
+
+Working list for weekend sessions. **Temporary file — delete before the project
+is called done.** Add items as they come up; tick them off as they land.
+
+Long-standing deliberate scope cuts live in `CLAUDE.md` → *Known gaps / future
+improvements*. This file is the active queue, not a duplicate of that.
+
+---
+
+## 1. Edit Application opens a blank form
+
+- [ ] **Bug.** Clicking the pencil on an application opens "Edit Application"
+      with every field empty, so it behaves like a new entry.
+
+**Root cause (traced 16 Sep 2026):**
+`src/components/dashboard/add-application-modal.tsx` seeds all its fields from
+`useState(editData?.… ?? "")` initializers, on the stated assumption that
+"callers mount this only while it is open". That assumption is false —
+`src/components/dashboard/applications-client.tsx:323` renders the modal
+unconditionally and passes `isOpen={showModal || !!editingApp}`; the modal
+mounts once with `editData === undefined` and the initializers never run again.
+`src/components/dashboard/job-analyzer.tsx:186` is the second caller, create-only,
+so it is unaffected either way.
+
+**Fix:** force a remount per record rather than re-seeding from an effect (an
+effect would trip the `react-hooks/set-state-in-effect` lint rule that gates CI):
+`key={editingApp?.id ?? "new"}` on the `<AddApplicationModal>` in
+`applications-client.tsx`. One line.
+
+**Check:** open edit on an existing row → fields populated; close, open Add →
+fields blank; edit row A, cancel, edit row B → shows B, not A.
+
+---
+
+## 2. Font is broken
+
+- [ ] **Bug, not a preference.** The site renders in the browser's default
+      **serif** — no font change has ever actually taken effect.
+
+**Root cause (found 14 Sep 2026, still unfixed):**
+`src/app/layout.tsx` loads `Geist_Mono`, `Outfit` and `Plus_Jakarta_Sans` but
+only puts `jakarta.variable` and `outfit.variable` on `<body>`;
+`geistMono.variable` is never applied. `src/app/globals.css` then sets
+`html { font-family: var(--font-sans) }`, and `--font-sans` (via `@theme inline`)
+resolves to `var(--font-jakarta)`, which is undefined at the `html` level — the
+declaration is invalid and falls back to serif.
+
+So: **swapping which Google font is imported changes nothing.** Fix the
+`--font-*` variable scope first (move the variables to `<html>`, or move the
+`font-family` rule to `body`), *then* pick the family.
+
+**Check:** in devtools, computed `font-family` on `<body>` is the sans, not a
+serif fallback. Verify in the browser, not just in the CSS.
+
+---
+
+## 3. "View password" toggle on login
+
+- [ ] Let the user reveal what they typed. `src/components/auth/auth-form.tsx:135`
+      is a plain `type="password"`.
+
+An eye button inside the field that flips `type` between `password` and `text`.
+Applies to signup too (same form component, `isSignup` branch). Keep it a real
+`<button type="button">` with an `aria-label` and `aria-pressed` so it does not
+submit the form and is reachable by keyboard.
+
+---
+
+## Carried over from earlier sessions
+
+- [ ] **Frontend do-over / glass restyle.** Sidharth calls the current UI "just
+      the starter version" and does not want its look carried forward — glassy,
+      clean-SaaS direction. The architecture rules in `CLAUDE.md` (auth helpers,
+      `userId`-scoped mutations, `ActionResponse`) are the part worth keeping;
+      the styling is disposable. Item 2 above is a prerequisite, not a separate job.
+- [ ] **Resume metrics — parked, do not start unprompted.** Pick up only when
+      the resume is actually being updated. Agreed framing: engineering metrics
+      (p95 latency, repair-retry recovery rate, failover rate, API cost cap) as
+      before → after deltas, **not** user counts. The `[ai]` structured log line
+      in `src/lib/ai-provider.ts` already emits the raw data (committed in
+      `42ea54c`). Offered but not built: `scripts/bench-ai.mjs`, ~20 lines, fires
+      ~50 real prompts locally and prints p50/p95 + repair rate — the honest way
+      to get a publishable number without production traffic.
