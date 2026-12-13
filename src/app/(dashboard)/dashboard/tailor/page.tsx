@@ -38,7 +38,7 @@ interface TailoredResumeData {
   skills: Array<{
     category: string;
     items: string[];
-  }>;
+  }>;  education: Array<{ title: string; details: string[] }>;
 }
 
 export default function TailorPage() {
@@ -320,6 +320,23 @@ Requirements:
                       </div>
                     ))}
                   </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* Education — copied from the Vault as written, never rewritten */}
+          {tailoredData.education.length > 0 && (
+            <div className="rounded-xl border bg-card p-6 shadow-sm space-y-4">
+              <h3 className="text-lg font-bold text-foreground border-b pb-3">
+                Education <span className="text-xs font-normal text-muted-foreground">(from your Vault, unchanged)</span>
+              </h3>
+              {tailoredData.education.map((edu, i) => (
+                <div key={i}>
+                  <h4 className="text-sm font-bold text-foreground">{edu.title}</h4>
+                  <ul className="mt-1 list-disc space-y-1 pl-5 text-sm text-muted-foreground">
+                    {edu.details.map((d, j) => <li key={j}>{d}</li>)}
+                  </ul>
                 </div>
               ))}
             </div>

@@ -13,6 +13,7 @@ import {
   uuidInput,
   vaultItemInput,
   type TailoredResumeData,
+  type VaultItemInput,
 } from "@/lib/schemas";
 
 export interface VaultItem {
@@ -53,7 +54,7 @@ export async function getVaultItems(): Promise<ActionResponse<VaultItem[]>> {
 // 🏦 CRUD: Save (Create/Update) Vault Item
 export async function saveVaultItem(
   id: string | undefined,
-  type: "experience" | "project" | "skill",
+  type: VaultItemInput["type"],
   title: string,
   bulletPoints: string[]
 ): Promise<ActionResponse<{ id: string }>> {
@@ -121,7 +122,14 @@ export async function tailorVaultWithAI(
     const jd = jobDescriptionInput.parse(jobDescription);
 
     // 1. Fetch user's entire experience database (Vault)
-    const vaultItems = await prisma.vaultItem.findMany({ where: { userId } });
+    const allItems = await prisma.vaultItem.findMany({ where: { userId } });
+    const bulletsOf = (raw: unknown) => (Array.isArray(raw) ? (raw as string[]) : []);
+
+    // Education skips the model entirely — see tailoredResumeSchema.education.
+    const education = allItems
+      .filter((item) => item.type === "education")
+      .map((item) => ({ title: item.title, details: bulletsOf(item.bulletPoints) }));
+    const vaultItems = allItems.filter((item) => item.type !== "education");
 
     if (vaultItems.length === 0) {
       return {
@@ -134,9 +142,7 @@ export async function tailorVaultWithAI(
     // 2. Prepare Vault content for the LLM
     const vaultString = vaultItems
       .map((item) => {
-        const bullets = Array.isArray(item.bulletPoints)
-          ? (item.bulletPoints as string[]).map((b) => `- ${b}`).join("\n")
-          : "";
+        const bullets = bulletsOf(item.bulletPoints).map((b) => `- ${b}`).join("\n");
         return `[ID: ${item.id}] TYPE: ${item.type.toUpperCase()} | TITLE: ${item.title}\n${bullets}`;
       })
       .join("\n\n---\n\n");
@@ -183,12 +189,13 @@ export async function tailorVaultWithAI(
     ${jd.substring(0, 10000)}
     `;
 
-    const { data } = await generateAIObject({
+    const { data: aiData } = await generateAIObject({
       prompt,
       schema: tailoredResumeSchema,
       userId,
       label: "tailor",
     });
+    const data: TailoredResumeData = { ...aiData, education };
 
     // 3. Save the tailored draft to the database
     const savedDraft = await prisma.tailoredResume.create({

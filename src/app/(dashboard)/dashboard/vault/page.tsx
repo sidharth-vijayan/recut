@@ -5,7 +5,7 @@ export const metadata = {
   title: "The Vault · Recut",
 };
 
-type VaultItemType = "experience" | "project" | "skill";
+type VaultItemType = "experience" | "project" | "skill" | "education";
 
 export default async function VaultPage() {
   const result = await getVaultItems();

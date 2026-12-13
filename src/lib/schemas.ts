@@ -140,6 +140,12 @@ export const tailoredResumeSchema = z.object({
       })
     )
     .default([]),
+  // Copied verbatim from the Vault, never sent through the model: degrees,
+  // dates and grades are facts, not something to "tailor". Defaults to [] so
+  // drafts saved before this field existed still parse.
+  education: z
+    .array(z.object({ title: z.string(), details: stringList }))
+    .default([]),
 });
 export type TailoredResumeData = z.infer<typeof tailoredResumeSchema>;
 
@@ -194,7 +200,7 @@ export const bulletInput = z
 
 export const vaultItemInput = z.object({
   id: z.string().optional(),
-  type: z.enum(["experience", "project", "skill"]),
+  type: z.enum(["experience", "project", "skill", "education"]),
   title: shortTextInput,
   bulletPoints: z
     .array(z.string().trim().max(2000))

@@ -55,7 +55,20 @@ interface Section {
   entries: { title: string; bullets: string[] }[];
 }
 
-/** Shared content model both renderers walk. */
+/**
+ * Rendered first, above Skills — the usual order for students and recent
+ * graduates, who are the people most likely to be using this. Details are
+ * printed as given, never tailored.
+ */
+function educationSection(data: TailoredResumeData): Section | null {
+  if (data.education.length === 0) return null;
+  return {
+    heading: "Education",
+    entries: data.education.map((e) => ({ title: e.title, bullets: e.details })),
+  };
+}
+
+/** Shared content model both renderers walk, after Education and Skills. */
 function buildModel(data: TailoredResumeData) {
   const sections: Section[] = [];
 
@@ -123,23 +136,7 @@ export async function buildResumeDocx(
       ],
     });
 
-  if (data.skills.length > 0) {
-    children.push(sectionHeading("Skills"));
-    for (const group of data.skills) {
-      if (group.items.length === 0) continue;
-      children.push(
-        new Paragraph({
-          spacing: { after: 60 },
-          children: [
-            new TextRun({ text: `${group.category}: `, bold: true, size: 20, font: FONT }),
-            new TextRun({ text: group.items.join(", "), size: 20, font: FONT }),
-          ],
-        })
-      );
-    }
-  }
-
-  for (const section of buildModel(data)) {
+  const renderSection = (section: Section) => {
     children.push(sectionHeading(section.heading));
     for (const entry of section.entries) {
       children.push(
@@ -158,7 +155,28 @@ export async function buildResumeDocx(
         );
       }
     }
+  };
+
+  const education = educationSection(data);
+  if (education) renderSection(education);
+
+  if (data.skills.length > 0) {
+    children.push(sectionHeading("Skills"));
+    for (const group of data.skills) {
+      if (group.items.length === 0) continue;
+      children.push(
+        new Paragraph({
+          spacing: { after: 60 },
+          children: [
+            new TextRun({ text: `${group.category}: `, bold: true, size: 20, font: FONT }),
+            new TextRun({ text: group.items.join(", "), size: 20, font: FONT }),
+          ],
+        })
+      );
+    }
   }
+
+  for (const section of buildModel(data)) renderSection(section);
 
   const doc = new Document({ sections: [{ properties: {}, children }] });
   return Packer.toBuffer(doc);
@@ -207,6 +225,30 @@ export function buildResumePdf(
     y += 4.5;
   };
 
+  const renderSection = (section: Section) => {
+    heading(section.heading);
+
+    for (const entry of section.entries) {
+      ensureSpace(10);
+      doc.setFont("helvetica", "bold").setFontSize(10);
+      doc.text(entry.title, PAGE.margin, y);
+      y += 4.5;
+
+      doc.setFont("helvetica", "normal").setFontSize(9.5);
+      for (const bullet of entry.bullets) {
+        const lines = doc.splitTextToSize(bullet, CONTENT_WIDTH - 5);
+        ensureSpace(lines.length * 4.3 + 1);
+        doc.text("•", PAGE.margin + 1, y);
+        doc.text(lines, PAGE.margin + 5, y);
+        y += lines.length * 4.3 + 1;
+      }
+      y += 2;
+    }
+  };
+
+  const education = educationSection(data);
+  if (education) renderSection(education);
+
   if (data.skills.length > 0) {
     heading("Skills");
     doc.setFontSize(9.5);
@@ -234,26 +276,7 @@ export function buildResumePdf(
     }
   }
 
-  for (const section of buildModel(data)) {
-    heading(section.heading);
-
-    for (const entry of section.entries) {
-      ensureSpace(10);
-      doc.setFont("helvetica", "bold").setFontSize(10);
-      doc.text(entry.title, PAGE.margin, y);
-      y += 4.5;
-
-      doc.setFont("helvetica", "normal").setFontSize(9.5);
-      for (const bullet of entry.bullets) {
-        const lines = doc.splitTextToSize(bullet, CONTENT_WIDTH - 5);
-        ensureSpace(lines.length * 4.3 + 1);
-        doc.text("•", PAGE.margin + 1, y);
-        doc.text(lines, PAGE.margin + 5, y);
-        y += lines.length * 4.3 + 1;
-      }
-      y += 2;
-    }
-  }
+  for (const section of buildModel(data)) renderSection(section);
 
   return Buffer.from(doc.output("arraybuffer"));
 }

@@ -35,6 +35,18 @@ export default async function SharedResumePage({
           </p>
         </header>
 
+        {data.education.length > 0 && (
+          <Section title="Education">
+            <EntryList
+              entries={data.education.map((e) => ({
+                title: e.title,
+                tailoredBullets: e.details,
+                originalBullets: [],
+              }))}
+            />
+          </Section>
+        )}
+
         {data.skills.length > 0 && (
           <Section title="Skills">
             <dl className="space-y-1.5">

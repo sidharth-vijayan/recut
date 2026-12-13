@@ -6,7 +6,38 @@ import { Button } from "@/components/ui/button";
 import { Database, Plus, Trash2, Edit3, Check, Loader2, Sparkles, FolderHeart } from "lucide-react";
 import { toast } from "@/lib/store/toast";
 
-type VaultItemType = "experience" | "project" | "skill";
+type VaultItemType = "experience" | "project" | "skill" | "education";
+
+/** Every per-type string in one place, so adding a type is one entry. */
+const TYPE_COPY: Record<VaultItemType, {
+  tab: string; plural: string; titleLabel: string; titlePlaceholder: string;
+  bulletsLabel: string; bulletLabel: string; bulletPlaceholder: string;
+}> = {
+  experience: {
+    tab: "Work Experiences", plural: "Experiences",
+    titleLabel: "Job Title & Company", titlePlaceholder: "e.g. Full Stack Developer at Google",
+    bulletsLabel: "Bullet Achievements", bulletLabel: "Bullet point",
+    bulletPlaceholder: "e.g. Achieved 25% query latency drop by implementing Redis caching layers.",
+  },
+  project: {
+    tab: "Projects", plural: "Projects",
+    titleLabel: "Project Name", titlePlaceholder: "e.g. Personal Portfolio Website",
+    bulletsLabel: "Bullet Achievements", bulletLabel: "Bullet point",
+    bulletPlaceholder: "e.g. Achieved 25% query latency drop by implementing Redis caching layers.",
+  },
+  skill: {
+    tab: "Tech Skills", plural: "Skills",
+    titleLabel: "Skill Category Title", titlePlaceholder: "e.g. Languages & Frameworks",
+    bulletsLabel: "Individual Skills (Tags)", bulletLabel: "Skill",
+    bulletPlaceholder: "e.g. TypeScript",
+  },
+  education: {
+    tab: "Education", plural: "Education",
+    titleLabel: "Degree, Institution & Years", titlePlaceholder: "e.g. B.Tech in Computer Science, MIT-WPU Pune (2023–2027)",
+    bulletsLabel: "Details", bulletLabel: "Detail",
+    bulletPlaceholder: "e.g. CGPA: 8.6 / 10",
+  },
+};
 
 interface VaultItemData {
   id?: string;
@@ -204,14 +235,14 @@ export function VaultClient({ initialItems }: { initialItems: VaultItem[] }) {
           )}
           <Button onClick={() => openCreateForm(activeTab)} className="h-11 px-5 text-sm font-bold flex items-center gap-1.5">
             <Plus className="h-4 w-4" />
-            Add to {activeTab === "experience" ? "Experiences" : activeTab === "project" ? "Projects" : "Skills"}
+            Add to {TYPE_COPY[activeTab].plural}
           </Button>
         </div>
       </div>
 
       {/* Tabs */}
       <div className="flex border-b space-x-6 pb-0.5">
-        {(["experience", "project", "skill"] as VaultItemType[]).map((tab) => (
+        {(Object.keys(TYPE_COPY) as VaultItemType[]).map((tab) => (
           <button
             key={tab}
             onClick={() => { setActiveTab(tab); setShowForm(false); }}
@@ -221,7 +252,7 @@ export function VaultClient({ initialItems }: { initialItems: VaultItem[] }) {
                 : "border-transparent text-muted-foreground hover:text-foreground"
             }`}
           >
-            {tab === "experience" ? "Work Experiences" : tab === "project" ? "Projects" : "Tech Skills"}
+            {TYPE_COPY[tab].tab}
           </button>
         ))}
       </div>
@@ -300,10 +331,12 @@ export function VaultClient({ initialItems }: { initialItems: VaultItem[] }) {
             <div className="rounded-xl border bg-card p-6 shadow-sm space-y-6 sticky top-28 animate-in slide-in-from-right duration-200">
               <div className="border-b pb-4">
                 <h3 className="text-lg font-bold text-foreground">
-                  {editingId ? "Edit Vault Item" : `Add to ${activeTab === "experience" ? "Experiences" : activeTab === "project" ? "Projects" : "Skills"}`}
+                  {editingId ? "Edit Vault Item" : `Add to ${TYPE_COPY[activeTab].plural}`}
                 </h3>
                 <p className="text-xs text-muted-foreground mt-1">
-                  Fill in your achievements. Use bullet points to highlight metrics.
+                  {formType === "education"
+                    ? "CGPA, honours, coursework. Printed exactly as written — the AI never rewrites education."
+                    : "Fill in your achievements. Use bullet points to highlight metrics."}
                 </p>
               </div>
 
@@ -311,13 +344,13 @@ export function VaultClient({ initialItems }: { initialItems: VaultItem[] }) {
                 {/* Title */}
                 <div className="space-y-2">
                   <label htmlFor="vault-item-title" className="text-xs font-extrabold uppercase text-muted-foreground tracking-wider">
-                    {formType === "skill" ? "Skill Category Title" : formType === "project" ? "Project Name" : "Job Title & Company"}
+                    {TYPE_COPY[formType].titleLabel}
                   </label>
                   <input
                     id="vault-item-title"
                     type="text"
                     required
-                    placeholder={formType === "skill" ? "e.g. Languages & Frameworks" : formType === "project" ? "e.g. Personal Portfolio Website" : "e.g. Full Stack Developer at Google"}
+                    placeholder={TYPE_COPY[formType].titlePlaceholder}
                     className="w-full rounded-md border bg-transparent px-3.5 py-2.5 text-sm outline-none focus:ring-1 focus:ring-primary"
                     value={formTitle}
                     onChange={(e) => setFormTitle(e.target.value)}
@@ -328,7 +361,7 @@ export function VaultClient({ initialItems }: { initialItems: VaultItem[] }) {
                 <div className="space-y-3">
                   <div className="flex justify-between items-center">
                     <span id="vault-bullets-label" className="text-xs font-extrabold uppercase text-muted-foreground tracking-wider">
-                      {formType === "skill" ? "Individual Skills (Tags)" : "Bullet Achievements"}
+                      {TYPE_COPY[formType].bulletsLabel}
                     </span>
                     <Button type="button" variant="ghost" className="h-7 px-2 text-xs font-bold text-primary flex items-center gap-1" onClick={handleAddBulletField}>
                       <Plus className="h-3 w-3" />
@@ -344,8 +377,8 @@ export function VaultClient({ initialItems }: { initialItems: VaultItem[] }) {
                     {bullets.map((bullet, idx) => (
                       <div key={idx} className="flex gap-2 items-start">
                         <textarea
-                          aria-label={`${formType === "skill" ? "Skill" : "Bullet point"} ${idx + 1}`}
-                          placeholder={formType === "skill" ? "e.g. TypeScript" : "e.g. Achieved 25% query latency drop by implementing Redis caching layers."}
+                          aria-label={`${TYPE_COPY[formType].bulletLabel} ${idx + 1}`}
+                          placeholder={TYPE_COPY[formType].bulletPlaceholder}
                           className="flex-1 min-h-[50px] rounded-md border bg-transparent px-3 py-2 text-xs outline-none focus:ring-1 focus:ring-primary resize-none"
                           value={bullet}
                           onChange={(e) => handleBulletChange(idx, e.target.value)}
