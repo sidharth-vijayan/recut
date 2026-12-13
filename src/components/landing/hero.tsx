@@ -31,7 +31,7 @@ export function Hero() {
 
   return (
     <section className="relative overflow-hidden pt-28 pb-32 md:pt-40 md:pb-44">
-      <div className="absolute inset-0 -z-10 h-full w-full bg-background bg-[radial-gradient(ellipse_80%_80%_at_50%_-20%,rgba(120,119,198,0.3),rgba(255,255,255,0))] dark:bg-[radial-gradient(ellipse_80%_80%_at_50%_-20%,rgba(60,40,160,0.3),rgba(255,255,255,0))]" />
+      <div className="absolute inset-0 -z-10 h-full w-full bg-[radial-gradient(ellipse_80%_80%_at_50%_-20%,var(--glow-1),transparent)]" />
 
       <div className="container mx-auto px-4 text-center md:px-8">
         <motion.p
@@ -47,7 +47,7 @@ export function Hero() {
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5, delay: 0.1 }}
-          className="text-balance text-5xl font-extrabold leading-[1.1] tracking-tight sm:text-6xl md:text-7xl lg:text-8xl md:leading-[1.05]"
+          className="text-balance text-5xl font-semibold leading-[1.1] tracking-tight sm:text-6xl md:text-7xl lg:text-8xl md:leading-[1.05]"
         >
           Stop rewriting your
           <br />

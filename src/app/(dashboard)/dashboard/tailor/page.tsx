@@ -110,7 +110,7 @@ Requirements:
     <div className="flex-1 space-y-8 p-8 max-w-6xl mx-auto">
       {/* Header */}
       <div className="border-b pb-6">
-        <h1 className="text-3xl font-extrabold tracking-tight flex items-center gap-2.5">
+        <h1 className="text-3xl font-semibold tracking-tight flex items-center gap-2.5">
           <Sparkles className="h-8 w-8 text-primary animate-pulse" />
           AI Instant Tailor ⚡
         </h1>
@@ -177,7 +177,7 @@ Requirements:
             </ul>
 
             <div className="border-t pt-4 bg-primary/5 rounded-lg border border-primary/10 p-4 space-y-2 mt-2">
-              <h4 className="text-xs font-extrabold uppercase text-foreground tracking-wider">Before you send it</h4>
+              <h4 className="text-xs font-semibold uppercase text-foreground tracking-wider">Before you send it</h4>
               <p className="text-[11px] text-muted-foreground leading-relaxed">
                 Read every line — the model can overstate a result or invent a
                 detail, and what you send goes out under your name. Both export
@@ -193,7 +193,7 @@ Requirements:
       {step === "loading" && (
         <div className="flex flex-col items-center justify-center py-28 text-center animate-in fade-in duration-300">
           <Loader2 className="h-16 w-16 text-primary animate-spin mb-6" />
-          <h2 className="text-2xl font-extrabold text-foreground tracking-tight">AI Tailoring in Progress...</h2>
+          <h2 className="text-2xl font-semibold text-foreground tracking-tight">AI Tailoring in Progress...</h2>
           <p className="text-muted-foreground mt-2 max-w-md text-base leading-relaxed">
             Comparing the job description keywords with your Vault database, ranking experience metrics, and writing optimized bullet achievements. This will take under 10 seconds.
           </p>
@@ -211,7 +211,7 @@ Requirements:
                 <CheckCircle2 className="h-3.5 w-3.5" />
                 Tailoring Strategy Completed
               </span>
-              <h2 className="text-2xl font-extrabold text-foreground tracking-tight">
+              <h2 className="text-2xl font-semibold text-foreground tracking-tight">
                 {tailoredData.jobTitle} | {tailoredData.company}
               </h2>
               <p className="text-sm text-muted-foreground mt-1 max-w-2xl leading-relaxed">
@@ -243,7 +243,7 @@ Requirements:
 
           {/* Core Content Layout: Experiences & Projects */}
           <div className="space-y-6">
-            <h3 className="text-xl font-extrabold border-b pb-2 flex items-center gap-2">
+            <h3 className="text-xl font-semibold border-b pb-2 flex items-center gap-2">
               <FileText className="h-5.5 w-5.5 text-primary" />
               Tailored Professional Experience
             </h3>
@@ -257,7 +257,7 @@ Requirements:
                     <div key={idx} className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start p-4 rounded-lg bg-muted/20 border hover:bg-muted/30 transition-all">
                       {/* Left: Original */}
                       <div className="space-y-1.5">
-                        <span className="text-[10px] font-extrabold text-muted-foreground uppercase tracking-wider block">
+                        <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider block">
                           Original Vault Bullet
                         </span>
                         <p className="text-xs text-muted-foreground leading-relaxed">
@@ -267,7 +267,7 @@ Requirements:
 
                       {/* Right: Tailored */}
                       <div className="space-y-1.5 border-t lg:border-t-0 lg:border-l pt-4 lg:pt-0 lg:pl-6">
-                        <span className="text-[10px] font-extrabold text-primary uppercase tracking-wider block flex items-center gap-1">
+                        <span className="text-[10px] font-semibold text-primary uppercase tracking-wider block flex items-center gap-1">
                           <Sparkles className="h-3 w-3 text-primary animate-pulse" />
                           Tailored AI Bullet (ATS Optimized)
                         </span>
@@ -285,7 +285,7 @@ Requirements:
           {/* Projects (if exists) */}
           {tailoredData.projects && tailoredData.projects.length > 0 && (
             <div className="space-y-6 pt-4">
-              <h3 className="text-xl font-extrabold border-b pb-2 flex items-center gap-2">
+              <h3 className="text-xl font-semibold border-b pb-2 flex items-center gap-2">
                 <FileText className="h-5.5 w-5.5 text-primary" />
                 Tailored Projects
               </h3>
@@ -299,7 +299,7 @@ Requirements:
                       <div key={idx} className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start p-4 rounded-lg bg-muted/20 border hover:bg-muted/30 transition-all">
                         {/* Left: Original */}
                         <div className="space-y-1.5">
-                          <span className="text-[10px] font-extrabold text-muted-foreground uppercase tracking-wider block">
+                          <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider block">
                             Original Vault Bullet
                           </span>
                           <p className="text-xs text-muted-foreground leading-relaxed">
@@ -309,7 +309,7 @@ Requirements:
 
                         {/* Right: Tailored */}
                         <div className="space-y-1.5 border-t lg:border-t-0 lg:border-l pt-4 lg:pt-0 lg:pl-6">
-                          <span className="text-[10px] font-extrabold text-primary uppercase tracking-wider block flex items-center gap-1">
+                          <span className="text-[10px] font-semibold text-primary uppercase tracking-wider block flex items-center gap-1">
                             <Sparkles className="h-3 w-3 text-primary animate-pulse" />
                             Tailored AI Bullet
                           </span>
@@ -352,7 +352,7 @@ Requirements:
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               {tailoredData.skills.map((skillGroup, i) => (
                 <div key={i} className="space-y-3 p-4 rounded-lg bg-muted/10 border">
-                  <h4 className="text-sm font-extrabold uppercase text-primary tracking-wider border-b pb-1">
+                  <h4 className="text-sm font-semibold uppercase text-primary tracking-wider border-b pb-1">
                     {skillGroup.category}
                   </h4>
                   <div className="flex flex-wrap gap-2">
@@ -371,7 +371,7 @@ Requirements:
           <div className="rounded-2xl border bg-card p-8 md:p-12 text-center shadow-xl space-y-6 relative overflow-hidden">
             <div className="absolute inset-0 -z-10 bg-[radial-gradient(circle_at_center,rgba(99,102,241,0.06),transparent_70%)]" />
             <Sparkles className="h-10 w-10 text-primary mx-auto animate-pulse" />
-            <h3 className="text-2xl font-extrabold tracking-tight">Your tailored resume is ready.</h3>
+            <h3 className="text-2xl font-semibold tracking-tight">Your tailored resume is ready.</h3>
             <p className="text-muted-foreground text-sm max-w-md mx-auto leading-relaxed">
               Open it in Word or Google Docs, check every line against what you
               actually did, then send it.

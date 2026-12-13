@@ -25,7 +25,7 @@ export default async function DashboardLayout({
   const profile = profileResult.success ? profileResult.data ?? null : null;
 
   return (
-    <div className="flex h-screen overflow-hidden bg-background">
+    <div className="flex h-screen overflow-hidden">
       {/* The sidebar is ~15 links deep; without this every page starts with a
           tab through all of them. */}
       <a
@@ -50,7 +50,7 @@ export default async function DashboardLayout({
         )}
 
         {/* pb-24 on mobile clears the fixed bottom tab bar. */}
-        <main id="main" tabIndex={-1} className="flex-1 overflow-y-auto bg-muted/30 p-4 pb-24 md:p-8">
+        <main id="main" tabIndex={-1} className="flex-1 overflow-y-auto p-4 pb-24 md:p-8">
           {children}
         </main>
       </div>

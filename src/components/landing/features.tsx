@@ -67,7 +67,7 @@ export function Features() {
           <h2 className="text-sm font-bold uppercase leading-7 tracking-wider text-primary">
             How it works
           </h2>
-          <p className="mt-4 text-3xl font-extrabold leading-[1.15] tracking-tight text-foreground sm:text-4xl md:text-5xl">
+          <p className="mt-4 text-3xl font-semibold leading-[1.15] tracking-tight text-foreground sm:text-4xl md:text-5xl">
             One Vault. Every application.
           </p>
           <p className="mx-auto mt-6 max-w-2xl text-lg leading-relaxed text-muted-foreground">

@@ -49,77 +49,93 @@
 }
 
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
+  /* Glass system, after the Vasuli reference: cool off-white ground, a soft
+     blue glow behind everything (see body), translucent blurred cards with a
+     hairline edge. Recut keeps blue as its single accent. */
+  --background: oklch(0.985 0.004 260);
+  --foreground: oklch(0.18 0.02 262);
+  --card: oklch(1 0 0 / 0.72);
+  --card-foreground: oklch(0.18 0.02 262);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
+  --popover-foreground: oklch(0.18 0.02 262);
+  /* White on this blue measures ≥4.5:1; see the contrast note in the commit. */
+  --primary: oklch(0.52 0.17 258);
+  --primary-foreground: oklch(0.99 0 0);
+  --secondary: oklch(0.955 0.008 260);
+  --secondary-foreground: oklch(0.22 0.02 262);
+  --muted: oklch(0.955 0.008 260);
+  --muted-foreground: oklch(0.5 0.02 262);
+  --accent: oklch(0.955 0.008 260);
+  --accent-foreground: oklch(0.22 0.02 262);
   --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  /* 0.55, not 0.708: the focus ring must clear 3:1 against --background
-     (WCAG 1.4.11). The lighter grey measured 2.58:1. */
-  --ring: oklch(0.55 0 0);
-  --chart-1: oklch(0.87 0 0);
+  --border: oklch(0.25 0.03 262 / 0.1);
+  --input: oklch(0.25 0.03 262 / 0.14);
+  /* Focus ring must clear 3:1 against --background (WCAG 1.4.11). */
+  --ring: oklch(0.52 0.17 258);
+  --chart-1: oklch(0.52 0.17 258);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
-  --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  --radius: 0.75rem;
+  --sidebar: oklch(1 0 0 / 0.6);
+  --sidebar-foreground: oklch(0.18 0.02 262);
+  --sidebar-primary: oklch(0.52 0.17 258);
+  --sidebar-primary-foreground: oklch(0.99 0 0);
+  --sidebar-accent: oklch(0.955 0.008 260);
+  --sidebar-accent-foreground: oklch(0.22 0.02 262);
+  --sidebar-border: oklch(0.25 0.03 262 / 0.1);
+  --sidebar-ring: oklch(0.52 0.17 258);
+  --hairline: oklch(0 0 0 / 0.04);
+  --lift: oklch(0.3 0.05 262 / 0.14);
+  --glow-1: oklch(0.6 0.16 258 / 0.14);
+  --glow-2: oklch(0.7 0.11 210 / 0.1);
 }
 
 .dark {
-  --background: oklch(0.13 0.02 260);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.18 0.02 260);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.18 0.02 260);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.6 0.15 250);
-  /* Near-black, not white: white on this blue is 3.76:1, dark is 5.04:1.
-     --primary is only ever used as a fill behind this token, or as
-     `text-primary` on --background/--card (5.13:1 / 4.79:1). */
+  --background: oklch(0.14 0.025 262);
+  --foreground: oklch(0.97 0.005 260);
+  --card: oklch(0.21 0.03 262 / 0.55);
+  --card-foreground: oklch(0.97 0.005 260);
+  --popover: oklch(0.19 0.03 262);
+  --popover-foreground: oklch(0.97 0.005 260);
+  --primary: oklch(0.65 0.15 252);
+  /* Near-black on the blue fill: white on it fails 4.5:1. */
   --primary-foreground: oklch(0.145 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.25 0.03 262);
+  --secondary-foreground: oklch(0.97 0.005 260);
+  --muted: oklch(0.25 0.03 262);
+  --muted-foreground: oklch(0.72 0.02 260);
+  --accent: oklch(0.25 0.03 262);
+  --accent-foreground: oklch(0.97 0.005 260);
   --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.6 0.15 250);
-  --chart-1: oklch(0.6 0.15 250);
+  --border: oklch(1 0 0 / 8%);
+  --input: oklch(1 0 0 / 13%);
+  --ring: oklch(0.65 0.15 252);
+  --chart-1: oklch(0.65 0.15 252);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.6 0.15 250);
+  --sidebar: oklch(0.17 0.03 262 / 0.6);
+  --sidebar-foreground: oklch(0.97 0.005 260);
+  --sidebar-primary: oklch(0.65 0.15 252);
   --sidebar-primary-foreground: oklch(0.145 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.6 0.15 250);
+  --sidebar-accent: oklch(0.25 0.03 262);
+  --sidebar-accent-foreground: oklch(0.97 0.005 260);
+  --sidebar-border: oklch(1 0 0 / 8%);
+  --sidebar-ring: oklch(0.65 0.15 252);
+  --hairline: oklch(1 0 0 / 0.04);
+  --lift: oklch(0 0 0 / 0.45);
+  --glow-1: oklch(0.55 0.17 258 / 0.22);
+  --glow-2: oklch(0.6 0.12 210 / 0.12);
+}
+
+/* Every `shadow-sm` in the app becomes the glass edge: a hairline ring plus a
+   soft, deep lift. Redefining the token restyles all 57 call sites at once. */
+@theme {
+  --shadow-sm: 0 0 0 1px var(--hairline), 0 12px 32px -18px var(--lift);
+  --shadow-md: 0 0 0 1px var(--hairline), 0 20px 44px -20px var(--lift);
 }
 
 @layer base {
@@ -130,9 +146,27 @@
   body {
     @apply bg-background text-foreground;
     font-family: var(--font-sans);
+    /* The glow the glass blurs. Fixed, so it stays put as panels scroll. */
+    background-image:
+      radial-gradient(60rem 40rem at 15% -10%, var(--glow-1), transparent 65%),
+      radial-gradient(50rem 36rem at 105% 5%, var(--glow-2), transparent 65%);
+    background-attachment: fixed;
+  }
+
+  h1, h2, h3 {
+    letter-spacing: -0.02em;
   }
 
   html {
     font-family: var(--font-sans);
+  }
+}
+/* Glass: anything painted with the card surface blurs what is behind it.
+   Matched on the class rather than wrapped in a component, because cards are
+   written inline across ~86 call sites. */
+@layer components {
+  .bg-card {
+    backdrop-filter: blur(16px) saturate(140%);
+    -webkit-backdrop-filter: blur(16px) saturate(140%);
   }
 }

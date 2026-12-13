@@ -38,7 +38,7 @@ export default function LegalLayout({
             [&_a]:font-medium [&_a]:text-foreground [&_a]:underline [&_a]:underline-offset-2
             [&_dd]:mb-3 [&_dd]:mt-0.5
             [&_dt]:font-semibold [&_dt]:text-foreground
-            [&_h1]:mb-2 [&_h1]:text-3xl [&_h1]:font-extrabold [&_h1]:tracking-tight [&_h1]:text-foreground [&_h1]:sm:text-4xl
+            [&_h1]:mb-2 [&_h1]:text-3xl [&_h1]:font-semibold [&_h1]:tracking-tight [&_h1]:text-foreground [&_h1]:sm:text-4xl
             [&_h2]:mt-10 [&_h2]:mb-3 [&_h2]:scroll-mt-24 [&_h2]:text-xl [&_h2]:font-bold [&_h2]:tracking-tight [&_h2]:text-foreground
             [&_h3]:mt-6 [&_h3]:mb-2 [&_h3]:text-base [&_h3]:font-semibold [&_h3]:text-foreground
             [&_li]:mb-1.5

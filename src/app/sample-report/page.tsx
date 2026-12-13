@@ -118,7 +118,7 @@ Requirements:
             
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div>
-                <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight">
+                <h1 className="text-3xl sm:text-4xl font-semibold tracking-tight">
                   Sample Compatibility Report
                 </h1>
                 <p className="text-muted-foreground mt-2 text-base max-w-2xl">
@@ -211,7 +211,7 @@ Requirements:
                       </svg>
                       {/* Center Score Text */}
                       <div className="absolute flex flex-col items-center justify-center">
-                        <span className="text-5xl font-extrabold text-foreground tracking-tight">
+                        <span className="text-5xl font-semibold text-foreground tracking-tight">
                           82%
                         </span>
                         <span className="text-xs font-semibold text-green-500 mt-1 flex items-center gap-0.5">
@@ -408,7 +408,7 @@ Requirements:
                 <Sparkles className="h-4 w-4 text-primary animate-spin" />
                 Analyze Your Own Resume
               </span>
-              <h2 className="text-3xl font-extrabold tracking-tight sm:text-4xl">
+              <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">
                 Ready to land that interview?
               </h2>
               <p className="text-muted-foreground text-lg leading-relaxed">

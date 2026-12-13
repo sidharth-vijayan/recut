@@ -33,7 +33,7 @@ export function Pricing() {
       <div className="container mx-auto px-4 md:px-8">
         <div className="mx-auto max-w-3xl text-center">
           <h2 className="text-lg font-bold leading-7 text-primary tracking-wider uppercase">Pricing</h2>
-          <p className="mt-4 text-4xl font-extrabold tracking-tight text-foreground sm:text-5xl md:text-6xl leading-[1.1]">
+          <p className="mt-4 text-4xl font-semibold tracking-tight text-foreground sm:text-5xl md:text-6xl leading-[1.1]">
             Free, with a daily limit.
           </p>
         </div>
@@ -61,7 +61,7 @@ export function Pricing() {
               </h3>
 
               <div className="mt-6 flex items-baseline gap-x-2.5">
-                <span className="text-6xl font-extrabold tracking-tight text-foreground">₹0</span>
+                <span className="text-6xl font-semibold tracking-tight text-foreground">₹0</span>
                 <span className="text-lg font-semibold leading-7 text-muted-foreground">
                   no card required
                 </span>

@@ -87,7 +87,7 @@ export function CommandPalette() {
         role="dialog"
         aria-modal="true"
         aria-label="Quick navigation"
-        className="relative w-full max-w-lg overflow-hidden rounded-xl border bg-card shadow-2xl"
+        className="relative w-full max-w-lg overflow-hidden rounded-xl border bg-popover shadow-2xl"
       >
         <div className="flex items-center gap-2 border-b px-4">
           <Search className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />

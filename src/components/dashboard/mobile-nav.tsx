@@ -73,7 +73,7 @@ export function MobileDrawer({
         role="dialog"
         aria-modal="true"
         aria-label="Navigation"
-        className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col border-r bg-card shadow-xl"
+        className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col border-r bg-popover shadow-xl"
       >
         <div className="flex items-center justify-between border-b px-4 py-4">
           <Link href="/" className="flex items-center gap-2">

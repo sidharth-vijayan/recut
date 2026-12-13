@@ -217,9 +217,9 @@ export function VaultClient({ initialItems }: { initialItems: VaultItem[] }) {
       {/* Header */}
       <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-4 border-b pb-6">
         <div>
-          <h1 className="text-3xl font-extrabold tracking-tight flex items-center gap-2.5">
+          <h1 className="text-3xl font-semibold tracking-tight flex items-center gap-2.5">
             <Database className="h-8 w-8 text-primary" />
-            The Experience Vault 🏦
+            The Experience Vault
           </h1>
           <p className="text-muted-foreground mt-2 text-base max-w-xl">
             Store all your past positions, major projects, and tech skills. When tailoring, our AI instantly pulls and rewrites bullet points from here.
@@ -283,7 +283,7 @@ export function VaultClient({ initialItems }: { initialItems: VaultItem[] }) {
                 <div key={item.id} className="group relative rounded-xl border bg-card p-6 shadow-sm hover:shadow-md transition-all">
                   <div className="flex items-start justify-between gap-4 border-b pb-4 mb-4">
                     <div>
-                      <h4 className="text-lg font-extrabold text-foreground">{item.title}</h4>
+                      <h4 className="text-lg font-semibold text-foreground">{item.title}</h4>
                       <span className="inline-block mt-1 text-[11px] font-bold bg-primary/10 text-primary px-2.5 py-0.5 rounded uppercase tracking-wider">
                         {item.type}
                       </span>
@@ -343,7 +343,7 @@ export function VaultClient({ initialItems }: { initialItems: VaultItem[] }) {
               <form onSubmit={handleSave} className="space-y-5">
                 {/* Title */}
                 <div className="space-y-2">
-                  <label htmlFor="vault-item-title" className="text-xs font-extrabold uppercase text-muted-foreground tracking-wider">
+                  <label htmlFor="vault-item-title" className="text-xs font-semibold uppercase text-muted-foreground tracking-wider">
                     {TYPE_COPY[formType].titleLabel}
                   </label>
                   <input
@@ -360,7 +360,7 @@ export function VaultClient({ initialItems }: { initialItems: VaultItem[] }) {
                 {/* Bullets/Skill Lists */}
                 <div className="space-y-3">
                   <div className="flex justify-between items-center">
-                    <span id="vault-bullets-label" className="text-xs font-extrabold uppercase text-muted-foreground tracking-wider">
+                    <span id="vault-bullets-label" className="text-xs font-semibold uppercase text-muted-foreground tracking-wider">
                       {TYPE_COPY[formType].bulletsLabel}
                     </span>
                     <Button type="button" variant="ghost" className="h-7 px-2 text-xs font-bold text-primary flex items-center gap-1" onClick={handleAddBulletField}>

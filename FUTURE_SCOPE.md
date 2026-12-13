@@ -69,7 +69,7 @@ submit the form and is reachable by keyboard.
 
 ## Carried over from earlier sessions
 
-- [ ] **Frontend do-over / glass restyle.** Sidharth calls the current UI "just
+- [x] **Frontend do-over / glass restyle.** First pass done 14 Dec 2026 (tokens, glass cards, glow, headings). Font family still to be chosen by Sidharth — swap is two lines: the import in `src/app/layout.tsx` and `--font-sans` in `globals.css`. Sidharth calls the current UI "just
       the starter version" and does not want its look carried forward — glassy,
       clean-SaaS direction. The architecture rules in `CLAUDE.md` (auth helpers,
       `userId`-scoped mutations, `ActionResponse`) are the part worth keeping;

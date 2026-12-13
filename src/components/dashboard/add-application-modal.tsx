@@ -121,7 +121,7 @@ export function AddApplicationModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="application-modal-title"
-        className="relative w-full max-w-lg mx-4 rounded-xl border bg-card p-6 shadow-2xl animate-in fade-in zoom-in-95 duration-200"
+        className="relative w-full max-w-lg mx-4 rounded-xl border bg-popover p-6 shadow-2xl animate-in fade-in zoom-in-95 duration-200"
       >
         <div className="flex items-center justify-between mb-6">
           <h3
