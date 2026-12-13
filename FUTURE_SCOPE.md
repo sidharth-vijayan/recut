@@ -10,7 +10,7 @@ improvements*. This file is the active queue, not a duplicate of that.
 
 ## 1. Edit Application opens a blank form
 
-- [ ] **Bug.** Clicking the pencil on an application opens "Edit Application"
+- [x] **Bug.** Clicking the pencil on an application opens "Edit Application"
       with every field empty, so it behaves like a new entry.
 
 **Root cause (traced 16 Sep 2026):**

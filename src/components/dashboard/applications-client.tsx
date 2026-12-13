@@ -321,6 +321,9 @@ export function ApplicationsClient({ initialApplications }: ApplicationsClientPr
       )}
 
       <AddApplicationModal
+        // Remount per record: the modal seeds its fields from useState
+        // initializers, which only run on mount.
+        key={editingApp?.id ?? "new"}
         isOpen={showModal || !!editingApp}
         onClose={() => {
           setShowModal(false);
