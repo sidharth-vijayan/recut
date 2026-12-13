@@ -224,7 +224,7 @@ Requirements:
                 <Undo className="h-4.5 w-4.5" />
                 Tailor Another
               </Button>
-              <a href={`/api/export/docx?id=${tailoredData.id}`} download>
+              <a href={`/api/export?id=${tailoredData.id}&format=docx`} download>
                 <Button size="lg" className="h-13 px-8 text-base font-bold shadow-lg shadow-primary/20 flex items-center gap-2">
                   <Download className="h-5 w-5" />
                   Download editable .docx
@@ -363,7 +363,7 @@ Requirements:
               <Button variant="outline" className="h-12 px-6 font-semibold" onClick={handleReset}>
                 Tailor Another Job
               </Button>
-              <a href={`/api/export/docx?id=${tailoredData.id}`} download>
+              <a href={`/api/export?id=${tailoredData.id}&format=docx`} download>
                 <Button size="lg" className="h-12 px-8 font-bold shadow-lg shadow-primary/20 flex items-center gap-1.5">
                   <Download className="h-5 w-5" />
                   Download Word .docx
