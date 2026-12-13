@@ -35,7 +35,7 @@ fields blank; edit row A, cancel, edit row B → shows B, not A.
 
 ## 2. Font is broken
 
-- [ ] **Bug, not a preference.** The site renders in the browser's default
+- [x] **Bug, not a preference.** The site renders in the browser's default
       **serif** — no font change has ever actually taken effect.
 
 **Root cause (found 14 Sep 2026, still unfixed):**
