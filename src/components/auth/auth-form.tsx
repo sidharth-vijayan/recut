@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
-import { Loader2 } from "lucide-react";
+import { Eye, EyeOff, Loader2 } from "lucide-react";
 import Link from "next/link";
 
 import { Button } from "@/components/ui/button";
@@ -40,6 +40,7 @@ interface AuthFormProps {
 export function AuthForm({ mode }: AuthFormProps) {
   const [isLoading, setIsLoading] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [showPassword, setShowPassword] = useState(false);
   const isSignup = mode === "signup";
 
   const {
@@ -129,29 +130,47 @@ export function AuthForm({ mode }: AuthFormProps) {
           >
             Password
           </label>
-          <input
-            {...register("password")}
-            id="password"
-            type="password"
-            autoComplete={isSignup ? "new-password" : "current-password"}
-            aria-invalid={errors.password ? true : undefined}
-            aria-describedby={
-              errors.password
-                ? "password-error"
-                : isSignup
-                  ? "password-hint"
-                  : undefined
-            }
-            className={inputClass}
-            placeholder="••••••••"
-          />
+          <div className="relative">
+            <input
+              {...register("password")}
+              id="password"
+              type={showPassword ? "text" : "password"}
+              autoComplete={isSignup ? "new-password" : "current-password"}
+              aria-invalid={errors.password ? true : undefined}
+              aria-describedby={
+                errors.password
+                  ? "password-error"
+                  : isSignup
+                    ? "password-hint"
+                    : undefined
+              }
+              className={`${inputClass} pr-10`}
+              placeholder="••••••••"
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((v) => !v)}
+              aria-label="Show password"
+              aria-pressed={showPassword}
+              className="absolute inset-y-0 right-0 flex w-10 items-center justify-center rounded-r-md text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {showPassword ? (
+                <EyeOff className="h-4 w-4" aria-hidden="true" />
+              ) : (
+                <Eye className="h-4 w-4" aria-hidden="true" />
+              )}
+            </button>
+          </div>
           {errors.password ? (
             <p id="password-error" className="mt-1 text-sm text-destructive">
               {errors.password.message}
             </p>
           ) : (
             isSignup && (
-              <p id="password-hint" className="mt-1 text-xs text-muted-foreground">
+              <p
+                id="password-hint"
+                className="mt-1 text-xs text-muted-foreground"
+              >
                 At least 8 characters.
               </p>
             )
@@ -187,9 +206,9 @@ export function AuthForm({ mode }: AuthFormProps) {
                 >
                   Privacy Policy
                 </Link>
-                , and I understand that resume text and job descriptions I submit
-                are sent to third-party AI providers (Google and Groq) to be
-                processed.
+                , and I understand that resume text and job descriptions I
+                submit are sent to third-party AI providers (Google and Groq) to
+                be processed.
               </label>
             </div>
             {errors.consent && (

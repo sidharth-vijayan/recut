@@ -57,7 +57,7 @@ serif fallback. Verify in the browser, not just in the CSS.
 
 ## 3. "View password" toggle on login
 
-- [ ] Let the user reveal what they typed. `src/components/auth/auth-form.tsx:135`
+- [x] Let the user reveal what they typed. `src/components/auth/auth-form.tsx:135`
       is a plain `type="password"`.
 
 An eye button inside the field that flips `type` between `password` and `text`.
