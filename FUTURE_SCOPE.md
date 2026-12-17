@@ -67,6 +67,27 @@ submit the form and is reachable by keyboard.
 
 ---
 
+## 4. Which resume version went to which company
+
+- [ ] **Feature — requested 18 Dec 2026, not started.** On each application,
+      record exactly which resume was sent, and be able to open/re-download
+      that exact version later (e.g. before an interview).
+
+**Today there is no link:** `Application` (prisma/schema.prisma) has no
+reference to a `TailoredResume` or `Resume`, so the version sent is lost.
+
+**Likely shape:** optional `tailoredResumeId` (and/or `resumeId` for an
+uploaded file) on `Application`, picked in the add/edit modal and shown on the
+application card with a download link. Things to decide first:
+- Deleting a tailored draft must not silently erase the record of what was
+  sent: `onDelete: SetNull` loses it, so either block deleting a draft that is
+  linked, or snapshot the draft's content onto the application.
+- Drafts are never edited after creation today, which is what makes a link a
+  reliable record. If editing drafts is ever added, this needs a snapshot.
+- Needs `npx prisma db push` (new nullable column — safe, no data loss).
+
+---
+
 ## Carried over from earlier sessions
 
 - [x] **Frontend do-over / glass restyle.** First pass done 14 Dec 2026 (tokens, glass cards, glow, headings). Font family still to be chosen by Sidharth — swap is two lines: the import in `src/app/layout.tsx` and `--font-sans` in `globals.css`. Sidharth calls the current UI "just
