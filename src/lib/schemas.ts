@@ -227,6 +227,7 @@ export const applicationInput = z.object({
   appliedAt: z.string().optional(),
   // null detaches the resume; undefined leaves it as it is.
   tailoredResumeId: z.string().uuid().nullable().optional(),
+  resumeName: z.string().trim().max(120, "Keep the resume name under 120 characters.").nullable().optional(),
 });
 
 export const uuidInput = z.string().uuid("That identifier is not valid.");

@@ -19,4 +19,6 @@ export interface Application {
   tailoredResumeId?: string;
   /** Present exactly when a resume copy is stored on the application. */
   resumeLabel?: string;
+  /** Name of a resume file made outside Recut, as the user typed it. */
+  resumeName?: string;
 }

@@ -24,6 +24,8 @@ interface AddApplicationModalProps {
   editData?: Application;
   /** Tailored drafts to pick from. Omitted → no resume picker. */
   resumeOptions?: ResumeOption[];
+  /** Resume file names used before, offered as autocomplete. */
+  resumeNameSuggestions?: string[];
   onSuccess?: () => void;
 }
 
@@ -40,6 +42,7 @@ export function AddApplicationModal({
   prefill,
   editData,
   resumeOptions,
+  resumeNameSuggestions,
   onSuccess,
 }: AddApplicationModalProps) {
   // Callers mount this only while it is open, so each open is a fresh mount and
@@ -57,6 +60,7 @@ export function AddApplicationModal({
   );
   const [notes, setNotes] = useState(editData?.notes ?? "");
   const [resumeId, setResumeId] = useState(editData?.tailoredResumeId ?? "");
+  const [resumeName, setResumeName] = useState(editData?.resumeName ?? "");
 
   // The attached copy outlives its draft, so it may no longer be in the list;
   // keep it selectable so saving other edits doesn't detach it.
@@ -99,7 +103,9 @@ export function AddApplicationModal({
         company: company.trim(),
         status,
         appliedAt: new Date(appliedDate).toISOString(),
-        notes: notes.trim() || undefined,
+        // null, not undefined, so emptying a field actually clears it.
+        notes: notes.trim() || null,
+        resumeName: resumeName.trim() || null,
         ...(resumeOptions && { tailoredResumeId: resumeId || null }),
       });
     } else {
@@ -111,6 +117,7 @@ export function AddApplicationModal({
         appliedAt: new Date(appliedDate).toISOString(),
         notes: notes.trim() || undefined,
         jobDescription: prefill?.jobDescription,
+        resumeName: resumeName.trim() || undefined,
         ...(resumeId && { tailoredResumeId: resumeId }),
       });
     }
@@ -290,6 +297,28 @@ export function AddApplicationModal({
               </p>
             </div>
           )}
+
+          <div>
+            <label htmlFor="app-resume-name" className="text-sm font-medium text-foreground mb-1.5 block">
+              {resumeOptions ? "Or a resume made outside Recut" : "Resume used"}{" "}
+              <span className="text-muted-foreground font-normal">(optional)</span>
+            </label>
+            <input
+              id="app-resume-name"
+              type="text"
+              value={resumeName}
+              onChange={(e) => setResumeName(e.target.value)}
+              maxLength={120}
+              list="app-resume-name-suggestions"
+              autoComplete="off"
+              placeholder="e.g. SDE resume, ML engg resume, resume2"
+              className="flex h-10 w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+            />
+            {/* Native autocomplete from names used before — no library needed. */}
+            <datalist id="app-resume-name-suggestions">
+              {resumeNameSuggestions?.map((n) => <option key={n} value={n} />)}
+            </datalist>
+          </div>
 
           {/* Notes */}
           <div>

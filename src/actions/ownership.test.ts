@@ -204,6 +204,15 @@ describe("the resume sent with an application", () => {
     expect(tables.application[0].resumeSnapshot).toMatchObject({ company: "Acme" });
     expect(tables.application[0].resumeLabel).toBe("SWE at Acme · 1 Dec 2026");
   });
+
+  it("saves a typed resume file name, and an emptied field clears it", async () => {
+    const appId = tables.application[0].id;
+    await updateApplicationDetails(appId, { resumeName: "SDE resume", notes: "Referral" });
+    expect(tables.application[0]).toMatchObject({ resumeName: "SDE resume", notes: "Referral" });
+
+    await updateApplicationDetails(appId, { resumeName: null, notes: null });
+    expect(tables.application[0]).toMatchObject({ resumeName: null, notes: null });
+  });
 });
 
 describe("the owner still can (proves the fake isn't rejecting everything)", () => {

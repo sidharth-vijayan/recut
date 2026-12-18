@@ -301,6 +301,15 @@ export function ApplicationsClient({ initialApplications, resumeOptions }: Appli
                       </p>
                     )}
 
+                    {app.resumeName && (
+                      <p className="mt-1 flex items-center gap-2 text-sm text-muted-foreground">
+                        <FileText className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        <span>
+                          Resume file: <span className="font-medium text-foreground">{app.resumeName}</span>
+                        </span>
+                      </p>
+                    )}
+
                     {app.notes && (
                       <p className="text-sm text-muted-foreground mt-2 italic">
                         &ldquo;{app.notes}&rdquo;
@@ -357,6 +366,9 @@ export function ApplicationsClient({ initialApplications, resumeOptions }: Appli
         }}
         editData={editingApp}
         resumeOptions={resumeOptions}
+        resumeNameSuggestions={[
+          ...new Set(applications.flatMap((a) => (a.resumeName ? [a.resumeName] : []))),
+        ]}
         onSuccess={handleRefresh}
       />
     </div>

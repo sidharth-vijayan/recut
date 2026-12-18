@@ -82,6 +82,8 @@ model Application {
   tailoredResumeId String?
   resumeLabel      String?
   resumeSnapshot   Json?
+  // Free-text name of a resume made outside Recut ("sde resume", "resume2").
+  resumeName       String?
 
   @@index([userId, appliedAt])
 }

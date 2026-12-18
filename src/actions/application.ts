@@ -21,6 +21,7 @@ type ApplicationRow = {
   jobDescription: string | null;
   tailoredResumeId: string | null;
   resumeLabel: string | null;
+  resumeName: string | null;
 };
 
 function toApplication(app: ApplicationRow): Application {
@@ -35,6 +36,7 @@ function toApplication(app: ApplicationRow): Application {
     jobDescription: app.jobDescription ?? undefined,
     tailoredResumeId: app.tailoredResumeId ?? undefined,
     resumeLabel: app.resumeLabel ?? undefined,
+    resumeName: app.resumeName ?? undefined,
   };
 }
 
@@ -108,6 +110,7 @@ export async function createApplication(
         // an Invalid Date, which Postgres rejects outright.
         appliedAt: parseDate(input.appliedAt),
         notes: input.notes ?? null,
+        resumeName: input.resumeName || null,
         ...resume,
       },
     });
@@ -150,8 +153,10 @@ export async function updateApplicationStatus(
 export async function updateApplicationDetails(
   id: string,
   // tailoredResumeId: null detaches the stored resume copy.
-  data: Partial<Omit<Application, "id" | "tailoredResumeId">> & {
+  data: Partial<Omit<Application, "id" | "tailoredResumeId" | "notes" | "resumeName">> & {
     tailoredResumeId?: string | null;
+    notes?: string | null;
+    resumeName?: string | null;
   }
 ): Promise<ActionResponse<Application>> {
   try {
@@ -182,7 +187,9 @@ export async function updateApplicationDetails(
         company: input.company,
         status: input.status,
         appliedAt: input.appliedAt ? parseDate(input.appliedAt) : undefined,
-        notes: input.notes ?? undefined,
+        // undefined leaves a field as it is; null clears it.
+        notes: input.notes,
+        resumeName: input.resumeName,
         ...resume,
       },
     });
