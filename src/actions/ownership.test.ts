@@ -17,6 +17,10 @@ let currentUser = ATTACKER;
 type Row = Record<string, unknown> & { id: string };
 const tables: Record<string, Row[]> = {};
 
+/** Prisma ignores `undefined` fields in `data`; so does the fake. */
+const defined = (data: object) =>
+  Object.fromEntries(Object.entries(data).filter(([, v]) => v !== undefined));
+
 const matches = (where: Record<string, unknown> = {}, row: Row) =>
   Object.entries(where).every(([k, v]) => row[k] === v);
 
@@ -29,14 +33,24 @@ function table(name: string) {
       rows().find((r) => matches(where, r)) ?? null,
     findMany: async ({ where }: { where?: Record<string, unknown> } = {}) =>
       rows().filter((r) => matches(where, r)),
+    findUniqueOrThrow: async ({ where }: { where: Record<string, unknown> }) => {
+      const row = rows().find((r) => matches(where, r));
+      if (!row) throw new Error("No record found.");
+      return row;
+    },
+    create: async ({ data }: { data: Record<string, unknown> }) => {
+      const row = { id: crypto.randomUUID(), ...data } as Row;
+      rows().push(row);
+      return row;
+    },
     update: async ({ where, data }: { where: Record<string, unknown>; data: object }) => {
       const row = rows().find((r) => matches(where, r));
       if (!row) throw new Error("Record to update not found.");
-      return Object.assign(row, data);
+      return Object.assign(row, defined(data));
     },
     updateMany: async ({ where, data }: { where: Record<string, unknown>; data: object }) => {
       const hit = rows().filter((r) => matches(where, r));
-      hit.forEach((r) => Object.assign(r, data));
+      hit.forEach((r) => Object.assign(r, defined(data)));
       return { count: hit.length };
     },
     delete: async ({ where }: { where: Record<string, unknown> }) => {
@@ -64,7 +78,8 @@ vi.mock("@/lib/prisma", () => ({
   },
 }));
 
-vi.mock("@/lib/auth", () => ({
+vi.mock("@/lib/auth", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   requireUserId: async () => currentUser,
   requireSyncedUserId: async () => currentUser,
   requireWritableUserId: async () => currentUser,
@@ -77,6 +92,7 @@ vi.mock("@/lib/supabase/server", () => ({
 }));
 // Reaching a model at all would mean the ownership check was skipped.
 vi.mock("@/lib/ai-provider", () => ({
+  AIError: class AIError extends Error {},
   generateAIObject: async () => {
     throw new Error("AI must not be called for another user's data");
   },
@@ -88,8 +104,12 @@ vi.mock("pdf-parse", () => ({ PDFParse: class {} }));
 vi.mock("mammoth", () => ({ default: {} }));
 
 const { saveVaultItem, deleteVaultItem } = await import("./vault");
-const { updateApplicationStatus, updateApplicationDetails, deleteApplication } =
-  await import("./application");
+const {
+  createApplication,
+  updateApplicationStatus,
+  updateApplicationDetails,
+  deleteApplication,
+} = await import("./application");
 const { deleteCoverLetter } = await import("./cover-letter");
 const { answerInterviewQuestion, deleteInterviewSession } = await import("./interview");
 const { deleteTailoredResume, setTailoredResumeShared } = await import("./tailored");
@@ -103,12 +123,23 @@ function seed() {
   for (const k of Object.keys(tables)) delete tables[k];
   const own = { id: ID, userId: VICTIM };
   tables.vaultItem = [{ ...own, type: "experience", title: "Real job", bulletPoints: ["x"] }];
-  tables.application = [{ ...own, jobTitle: "SWE", company: "Acme", status: "applied" }];
+  tables.application = [
+    { ...own, jobTitle: "SWE", company: "Acme", status: "applied", appliedAt: new Date("2026-12-02") },
+  ];
   tables.coverLetter = [{ ...own, content: "Dear..." }];
   tables.interviewSession = [
     { ...own, jobTitle: "SWE", company: "Acme", questions: [{ id: "q1", category: "technical", question: "Why?" }] },
   ];
-  tables.tailoredResume = [{ ...own, jobTitle: "SWE", company: "Acme", shareId: null }];
+  tables.tailoredResume = [
+    {
+      ...own,
+      jobTitle: "SWE",
+      company: "Acme",
+      shareId: null,
+      createdAt: new Date("2026-12-01"),
+      tailoredData: { jobTitle: "SWE", company: "Acme", experiences: [] },
+    },
+  ];
   tables.resume = [{ ...own, fileUrl: "", parsedText: "My resume", isDefault: false }];
   return structuredClone(tables);
 }
@@ -141,6 +172,37 @@ describe("another user's rows cannot be modified", () => {
     const result = await attack();
     expect(result.success).toBe(false);
     expect(tables).toEqual(snapshot);
+  });
+
+  it("cannot copy someone else's tailored resume onto their own application", async () => {
+    const result = await createApplication({
+      jobTitle: "SWE",
+      company: "Acme",
+      status: "applied",
+      appliedAt: "2026-12-18",
+      tailoredResumeId: ID,
+    });
+    expect(result.success).toBe(false);
+    expect(tables).toEqual(snapshot);
+  });
+});
+
+describe("the resume sent with an application", () => {
+  beforeEach(() => {
+    currentUser = VICTIM;
+    seed();
+  });
+
+  it("is kept as a copy that survives deleting the tailored draft", async () => {
+    const appId = tables.application[0].id;
+    expect((await updateApplicationDetails(appId, { tailoredResumeId: ID })).success).toBe(true);
+    expect((await deleteTailoredResume(ID)).success).toBe(true);
+    expect(tables.tailoredResume).toHaveLength(0);
+
+    // Re-saving the application with the same (now dangling) id keeps the copy.
+    expect((await updateApplicationDetails(appId, { tailoredResumeId: ID, notes: "Round 2" })).success).toBe(true);
+    expect(tables.application[0].resumeSnapshot).toMatchObject({ company: "Acme" });
+    expect(tables.application[0].resumeLabel).toBe("SWE at Acme · 1 Dec 2026");
   });
 });
 

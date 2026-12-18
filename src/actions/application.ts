@@ -2,6 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 
+import { Prisma } from "@prisma/client";
+
 import prisma from "@/lib/prisma";
 import { ActionResponse, ApplicationStatus, Application } from "@/types";
 import { requireSyncedUserId, requireWritableUserId } from "@/lib/auth";
@@ -17,6 +19,8 @@ type ApplicationRow = {
   appliedAt: Date;
   notes: string | null;
   jobDescription: string | null;
+  tailoredResumeId: string | null;
+  resumeLabel: string | null;
 };
 
 function toApplication(app: ApplicationRow): Application {
@@ -29,6 +33,37 @@ function toApplication(app: ApplicationRow): Application {
     appliedAt: app.appliedAt.toISOString(),
     notes: app.notes ?? undefined,
     jobDescription: app.jobDescription ?? undefined,
+    tailoredResumeId: app.tailoredResumeId ?? undefined,
+    resumeLabel: app.resumeLabel ?? undefined,
+  };
+}
+
+/** Never sent to the list view — it is a whole resume per row. */
+const withoutSnapshot = { resumeSnapshot: true } as const;
+
+/**
+ * The columns that attach a resume copy to an application, or detach it.
+ * Returns null when the draft isn't this user's (or doesn't exist).
+ */
+async function resumeColumns(userId: string, draftId: string | null) {
+  if (draftId === null) {
+    return { tailoredResumeId: null, resumeLabel: null, resumeSnapshot: Prisma.DbNull };
+  }
+  const draft = await prisma.tailoredResume.findFirst({
+    where: { id: draftId, userId },
+    select: { id: true, jobTitle: true, company: true, createdAt: true, tailoredData: true },
+  });
+  if (!draft) return null;
+
+  const made = draft.createdAt.toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+  return {
+    tailoredResumeId: draft.id,
+    resumeLabel: `${draft.jobTitle} at ${draft.company} · ${made}`,
+    resumeSnapshot: draft.tailoredData as Prisma.InputJsonValue,
   };
 }
 
@@ -39,6 +74,7 @@ export async function getApplications(): Promise<ActionResponse<Application[]>> 
     const apps = await prisma.application.findMany({
       where: { userId },
       orderBy: { appliedAt: "desc" },
+      omit: withoutSnapshot,
     });
 
     return { success: true, data: apps.map(toApplication) };
@@ -54,7 +90,13 @@ export async function createApplication(
     const userId = await requireWritableUserId();
     const input = applicationInput.parse(data);
 
+    const resume = input.tailoredResumeId
+      ? await resumeColumns(userId, input.tailoredResumeId)
+      : {};
+    if (!resume) return { success: false, error: "That tailored resume wasn't found." };
+
     const app = await prisma.application.create({
+      omit: withoutSnapshot,
       data: {
         userId,
         jobTitle: input.jobTitle,
@@ -66,6 +108,7 @@ export async function createApplication(
         // an Invalid Date, which Postgres rejects outright.
         appliedAt: parseDate(input.appliedAt),
         notes: input.notes ?? null,
+        ...resume,
       },
     });
 
@@ -106,12 +149,31 @@ export async function updateApplicationStatus(
 
 export async function updateApplicationDetails(
   id: string,
-  data: Partial<Omit<Application, "id">>
+  // tailoredResumeId: null detaches the stored resume copy.
+  data: Partial<Omit<Application, "id" | "tailoredResumeId">> & {
+    tailoredResumeId?: string | null;
+  }
 ): Promise<ActionResponse<Application>> {
   try {
     const userId = await requireWritableUserId();
     const appId = uuidInput.parse(id);
     const input = applicationInput.partial().parse(data);
+
+    // Only re-copy when the choice changed: the same id may point at a draft
+    // that has since been deleted, and the stored copy must survive that.
+    let resume = {};
+    if (input.tailoredResumeId !== undefined) {
+      const current = await prisma.application.findFirst({
+        where: { id: appId, userId },
+        select: { tailoredResumeId: true },
+      });
+      if (!current) return { success: false, error: "Application not found." };
+      if (current.tailoredResumeId !== input.tailoredResumeId) {
+        const columns = await resumeColumns(userId, input.tailoredResumeId);
+        if (!columns) return { success: false, error: "That tailored resume wasn't found." };
+        resume = columns;
+      }
+    }
 
     const { count } = await prisma.application.updateMany({
       where: { id: appId, userId },
@@ -121,11 +183,15 @@ export async function updateApplicationDetails(
         status: input.status,
         appliedAt: input.appliedAt ? parseDate(input.appliedAt) : undefined,
         notes: input.notes ?? undefined,
+        ...resume,
       },
     });
     if (count === 0) return { success: false, error: "Application not found." };
 
-    const updated = await prisma.application.findUniqueOrThrow({ where: { id: appId } });
+    const updated = await prisma.application.findUniqueOrThrow({
+      where: { id: appId },
+      omit: withoutSnapshot,
+    });
 
     revalidatePath("/dashboard/applications");
     return { success: true, data: toApplication(updated) };

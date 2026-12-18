@@ -19,8 +19,10 @@ type Format = keyof typeof MIME;
 
 /**
  * GET /api/export?id=<tailoredResumeId>&format=docx|pdf
+ * GET /api/export?applicationId=<applicationId>&format=docx|pdf
  *
- * Renders a saved tailored resume as a downloadable document.
+ * Renders a saved tailored resume, or the copy of one stored on an
+ * application (which outlives the draft it came from), as a document.
  */
 export async function GET(req: NextRequest) {
   const user = await getSessionUser();
@@ -30,9 +32,10 @@ export async function GET(req: NextRequest) {
 
   const { searchParams } = new URL(req.url);
   const draftId = searchParams.get("id");
+  const applicationId = searchParams.get("applicationId");
   const format = (searchParams.get("format") ?? "pdf").toLowerCase();
 
-  if (!draftId) {
+  if (!draftId && !applicationId) {
     return NextResponse.json({ error: "Missing tailored resume id." }, { status: 400 });
   }
   if (format !== "docx" && format !== "pdf") {
@@ -42,18 +45,26 @@ export async function GET(req: NextRequest) {
     );
   }
 
-  const draft = await prisma.tailoredResume.findFirst({
-    where: { id: draftId, userId: user.id },
-    include: { user: true },
-  });
+  // Both lookups are scoped to the signed-in user.
+  const source = applicationId
+    ? await prisma.application
+        .findFirst({
+          where: { id: applicationId, userId: user.id },
+          select: { resumeSnapshot: true, user: true },
+        })
+        .then((a) => a && a.resumeSnapshot !== null && { data: a.resumeSnapshot, user: a.user })
+    : await prisma.tailoredResume
+        .findFirst({ where: { id: draftId!, userId: user.id }, include: { user: true } })
+        .then((d) => d && { data: d.tailoredData, user: d.user });
 
-  if (!draft) {
-    return NextResponse.json({ error: "Tailored resume not found." }, { status: 404 });
+  if (!source) {
+    return NextResponse.json({ error: "Resume not found." }, { status: 404 });
   }
+  const draft = { user: source.user };
 
   // Stored JSON is whatever the model produced when it was saved, so re-validate
   // rather than trusting the column's shape at render time.
-  const parsed = tailoredResumeSchema.safeParse(draft.tailoredData);
+  const parsed = tailoredResumeSchema.safeParse(source.data);
   if (!parsed.success) {
     return NextResponse.json(
       { error: "This draft's data is incomplete and can't be exported." },

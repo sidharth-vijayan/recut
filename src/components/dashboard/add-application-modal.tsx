@@ -8,6 +8,11 @@ import { toast } from "@/lib/store/toast";
 import { createApplication, updateApplicationDetails } from "@/actions/application";
 import { Application } from "@/types";
 
+export interface ResumeOption {
+  id: string;
+  label: string;
+}
+
 interface AddApplicationModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -17,6 +22,8 @@ interface AddApplicationModalProps {
     jobDescription?: string;
   };
   editData?: Application;
+  /** Tailored drafts to pick from. Omitted → no resume picker. */
+  resumeOptions?: ResumeOption[];
   onSuccess?: () => void;
 }
 
@@ -32,6 +39,7 @@ export function AddApplicationModal({
   onClose,
   prefill,
   editData,
+  resumeOptions,
   onSuccess,
 }: AddApplicationModalProps) {
   // Callers mount this only while it is open, so each open is a fresh mount and
@@ -48,6 +56,21 @@ export function AddApplicationModal({
     (editData?.appliedAt ?? new Date().toISOString()).substring(0, 10)
   );
   const [notes, setNotes] = useState(editData?.notes ?? "");
+  const [resumeId, setResumeId] = useState(editData?.tailoredResumeId ?? "");
+
+  // The attached copy outlives its draft, so it may no longer be in the list;
+  // keep it selectable so saving other edits doesn't detach it.
+  const options = [...(resumeOptions ?? [])];
+  if (
+    editData?.tailoredResumeId &&
+    editData.resumeLabel &&
+    !options.some((o) => o.id === editData.tailoredResumeId)
+  ) {
+    options.unshift({
+      id: editData.tailoredResumeId,
+      label: `${editData.resumeLabel} (saved copy, draft deleted)`,
+    });
+  }
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Escape closes the dialog, matching the mobile drawer. Without it the only
@@ -77,6 +100,7 @@ export function AddApplicationModal({
         status,
         appliedAt: new Date(appliedDate).toISOString(),
         notes: notes.trim() || undefined,
+        ...(resumeOptions && { tailoredResumeId: resumeId || null }),
       });
     } else {
       res = await createApplication({
@@ -87,6 +111,7 @@ export function AddApplicationModal({
         appliedAt: new Date(appliedDate).toISOString(),
         notes: notes.trim() || undefined,
         jobDescription: prefill?.jobDescription,
+        ...(resumeId && { tailoredResumeId: resumeId }),
       });
     }
 
@@ -239,6 +264,32 @@ export function AddApplicationModal({
               required
             />
           </div>
+
+          {resumeOptions && (
+            <div>
+              <label htmlFor="app-resume" className="text-sm font-medium text-foreground mb-1.5 block">
+                Resume sent <span className="text-muted-foreground font-normal">(optional)</span>
+              </label>
+              <select
+                id="app-resume"
+                value={resumeId}
+                onChange={(e) => setResumeId(e.target.value)}
+                aria-describedby="app-resume-hint"
+                className="flex h-10 w-full rounded-md border border-input bg-popover px-3 py-2 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+              >
+                <option value="">None</option>
+                {options.map((o) => (
+                  <option key={o.id} value={o.id}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+              <p id="app-resume-hint" className="mt-1 text-xs text-muted-foreground">
+                A copy is kept with this application, so it stays here even if
+                you delete the tailored draft.
+              </p>
+            </div>
+          )}
 
           {/* Notes */}
           <div>

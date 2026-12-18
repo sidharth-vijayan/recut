@@ -193,7 +193,11 @@ export default function PrivacyPage() {
         Until you delete it. There is no automatic expiry, because a Vault you
         wrote two years ago is still the thing that makes the product useful.
         Deleting an individual resume removes both its database row and the
-        stored file. Deleting your account removes your profile, resumes,
+        stored file. If you attached a tailored resume to an application, a
+        copy is kept on that application: deleting the draft does not remove
+        it, because a record of what you sent is the point. Delete the
+        application, or detach the resume from it, to remove the copy.
+        Deleting your account removes your profile, resumes,
         uploaded files, Vault, analyses, applications, cover letters, interview
         sessions and sign-in record.
       </p>

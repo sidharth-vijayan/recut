@@ -21,5 +21,5 @@ export const SITE = {
   contactEmail: "sidharthclt12@gmail.com",
   repoUrl: "https://github.com/sidharth-vijayan/recut",
   /** Last substantive review of the legal pages. Bump when you edit them. */
-  policyUpdated: "14 September 2026",
+  policyUpdated: "18 December 2026",
 } as const;

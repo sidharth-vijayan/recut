@@ -15,4 +15,8 @@ export interface Application {
   appliedAt: string; // ISO date string
   notes?: string;
   jobDescription?: string;
+  /** Source draft of the attached resume; may no longer exist. */
+  tailoredResumeId?: string;
+  /** Present exactly when a resume copy is stored on the application. */
+  resumeLabel?: string;
 }

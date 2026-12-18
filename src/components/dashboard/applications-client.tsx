@@ -9,9 +9,13 @@ import {
   CalendarDays,
   Pencil,
   ChevronDown,
+  FileText,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { AddApplicationModal } from "@/components/dashboard/add-application-modal";
+import {
+  AddApplicationModal,
+  type ResumeOption,
+} from "@/components/dashboard/add-application-modal";
 import { Application, ApplicationStatus } from "@/types";
 import { updateApplicationStatus, deleteApplication as deleteAppAction } from "@/actions/application";
 import { toast } from "@/lib/store/toast";
@@ -57,9 +61,10 @@ const allStatuses: ApplicationStatus[] = [
 
 interface ApplicationsClientProps {
   initialApplications: Application[];
+  resumeOptions: ResumeOption[];
 }
 
-export function ApplicationsClient({ initialApplications }: ApplicationsClientProps) {
+export function ApplicationsClient({ initialApplications, resumeOptions }: ApplicationsClientProps) {
   const [applications, setApplications] = useState<Application[]>(initialApplications);
   const [showModal, setShowModal] = useState(false);
   const [editingApp, setEditingApp] = useState<Application | undefined>(undefined);
@@ -275,6 +280,27 @@ export function ApplicationsClient({ initialApplications }: ApplicationsClientPr
                       )}
                     </div>
 
+                    {app.resumeLabel && (
+                      <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
+                        <FileText className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        <span>
+                          Sent: <span className="font-medium text-foreground">{app.resumeLabel}</span>
+                        </span>
+                        <a
+                          href={`/api/export?applicationId=${app.id}&format=pdf`}
+                          className="font-medium text-primary underline-offset-2 hover:underline"
+                        >
+                          PDF<span className="sr-only"> of the resume sent to {app.company}</span>
+                        </a>
+                        <a
+                          href={`/api/export?applicationId=${app.id}&format=docx`}
+                          className="font-medium text-primary underline-offset-2 hover:underline"
+                        >
+                          Word<span className="sr-only"> copy of the resume sent to {app.company}</span>
+                        </a>
+                      </p>
+                    )}
+
                     {app.notes && (
                       <p className="text-sm text-muted-foreground mt-2 italic">
                         &ldquo;{app.notes}&rdquo;
@@ -330,6 +356,7 @@ export function ApplicationsClient({ initialApplications }: ApplicationsClientPr
           setEditingApp(undefined);
         }}
         editData={editingApp}
+        resumeOptions={resumeOptions}
         onSuccess={handleRefresh}
       />
     </div>

@@ -75,6 +75,13 @@ model Application {
   jobDescription String?  @db.Text
   appliedAt      DateTime @default(now())
   notes          String?  @db.Text
+  // The resume version sent for this application. The content is COPIED here
+  // rather than referenced, so it survives the source draft being deleted —
+  // the whole point is to see later exactly what this company received.
+  // tailoredResumeId is a plain id, not a relation, for the same reason.
+  tailoredResumeId String?
+  resumeLabel      String?
+  resumeSnapshot   Json?
 
   @@index([userId, appliedAt])
 }

@@ -225,6 +225,8 @@ export const applicationInput = z.object({
   jobDescription: z.string().trim().max(20000).optional().nullable(),
   notes: z.string().trim().max(5000).optional().nullable(),
   appliedAt: z.string().optional(),
+  // null detaches the resume; undefined leaves it as it is.
+  tailoredResumeId: z.string().uuid().nullable().optional(),
 });
 
 export const uuidInput = z.string().uuid("That identifier is not valid.");

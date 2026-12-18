@@ -69,7 +69,7 @@ submit the form and is reachable by keyboard.
 
 ## 4. Which resume version went to which company
 
-- [ ] **Feature — requested 18 Dec 2026, not started.** On each application,
+- [x] **Feature — requested 18 Dec 2026, built 18 Dec 2026** (copy kept on the application, per Sidharth: deleting the draft must never lose it). On each application,
       record exactly which resume was sent, and be able to open/re-download
       that exact version later (e.g. before an interview).
 
@@ -95,11 +95,13 @@ application card with a download link. Things to decide first:
       clean-SaaS direction. The architecture rules in `CLAUDE.md` (auth helpers,
       `userId`-scoped mutations, `ActionResponse`) are the part worth keeping;
       the styling is disposable. Item 2 above is a prerequisite, not a separate job.
-- [ ] **Resume metrics — parked, do not start unprompted.** Pick up only when
-      the resume is actually being updated. Agreed framing: engineering metrics
-      (p95 latency, repair-retry recovery rate, failover rate, API cost cap) as
-      before → after deltas, **not** user counts. The `[ai]` structured log line
-      in `src/lib/ai-provider.ts` already emits the raw data (committed in
-      `42ea54c`). Offered but not built: `scripts/bench-ai.mjs`, ~20 lines, fires
-      ~50 real prompts locally and prints p50/p95 + repair rate — the honest way
-      to get a publishable number without production traffic.
+- [ ] **Resume metrics — scheduled.** Sidharth wants to be guided through it,
+      either tomorrow (19 Dec 2026) or in the last internship week, 27-31 Dec.
+      Engineering metrics, **not** user counts (Recut has ~no users). Steps:
+      1. write `scripts/bench-ai.mjs` (~20 lines): ~50 real prompts locally →
+         p50/p95 latency, repair-retry recovery rate, Gemini→Groq failover rate
+         (uses real AI quota; reads the `[ai]` log line in
+         `src/lib/ai-provider.ts`, committed in `42ea54c`);
+      2. free numbers: Vercel Observability, Supabase Reports;
+      3. recount repo facts fresh (48 tests on 18 Dec 2026, CI gates);
+      4. draft 2-3 resume bullets from measured numbers only.
