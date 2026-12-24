@@ -10,6 +10,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "seed:demo": "node scripts/seed-demo.mjs",
+    "bench:ai": "vitest run --config scripts/vitest.bench.config.mts",
     "typecheck": "tsc --noEmit",
     "postinstall": "prisma generate"
   },

@@ -24,3 +24,42 @@ jobs:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         # Strip ?pgbouncer=true — a Prisma-only flag psql rejects.
         run: psql "${DATABASE_URL%%\?*}" -tAc "select 1"
+
+  # Both AI models were once retired by their providers and every AI feature
+  # failed silently for weeks. This sends each model named in
+  # src/lib/ai-provider.ts a 1-token request and fails (so GitHub emails you)
+  # on 404 (retired) or 400/401/403 (bad key/request). 429 (quota) and 5xx
+  # (overloaded) count as alive. A metadata lookup is NOT enough: Google kept
+  # answering 200 for the retired gemini-2.0-flash while refusing to generate.
+  # Needs repo secrets GEMINI_API_KEY and GROQ_API_KEY (same values as Vercel).
+  ai-models:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the configured AI models still answer
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+        run: |
+          models=$(sed -n 's/.*model: "\([^"]*\)".*/\1/p' src/lib/ai-provider.ts)
+          gemini=$(echo "$models" | grep '^gemini')
+          groq=$(echo "$models" | grep -v '^gemini')
+          echo "Gemini: $gemini | Groq: $groq"
+          [ -n "$gemini" ] && [ -n "$groq" ] || { echo "::error::Could not read model names from src/lib/ai-provider.ts"; exit 1; }
+          status=0
+          check() { # name, http code
+            case "$2" in
+              200|429|5??) echo "$1: alive (HTTP $2)" ;;
+              *) echo "::error::$1 -> HTTP $2 (404 = model retired; 400/401/403 = key or request problem)"; status=1 ;;
+            esac
+          }
+          check "Gemini $gemini" "$(curl -s -o /dev/null -w '%{http_code}' \
+            -H "x-goog-api-key: $GEMINI_API_KEY" -H 'Content-Type: application/json' \
+            -d '{"contents":[{"parts":[{"text":"ok"}]}],"generationConfig":{"maxOutputTokens":1}}' \
+            "https://generativelanguage.googleapis.com/v1beta/models/$gemini:generateContent")"
+          check "Groq $groq" "$(curl -s -o /dev/null -w '%{http_code}' \
+            -H "Authorization: Bearer $GROQ_API_KEY" -H 'Content-Type: application/json' \
+            -d "{\"model\":\"$groq\",\"messages\":[{\"role\":\"user\",\"content\":\"ok\"}],\"max_tokens\":1}" \
+            https://api.groq.com/openai/v1/chat/completions)"
+          exit $status

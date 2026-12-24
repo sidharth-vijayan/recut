@@ -76,8 +76,8 @@ The parts that were more interesting than CRUD.
 
 A single-provider AI feature is down whenever that provider is. Every AI call in
 the app goes through [`src/lib/ai-provider.ts`](src/lib/ai-provider.ts), which
-tries Gemini (`gemini-2.0-flash`) first and falls back to Groq
-(`llama-3.3-70b-versatile`) on failure. Groq is reached over its
+tries Gemini (`gemini-3.8-flash`) first and falls back to Groq
+(`openai/gpt-oss-120b`) on failure. Groq is reached over its
 OpenAI-compatible REST endpoint, so the fallback path costs zero extra
 dependencies.
 

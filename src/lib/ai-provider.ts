@@ -4,8 +4,8 @@
  * Every AI call in this app goes through here, which buys three things a bare
  * `fetch` to a model API does not:
  *
- *   1. **Failover** — Gemini (gemini-2.0-flash) is tried first; if it is down,
- *      rate-limited or misconfigured, Groq (llama-3.3-70b-versatile) serves the
+ *   1. **Failover** — Gemini (gemini-3.8-flash) is tried first; if it is down,
+ *      rate-limited or misconfigured, Groq (openai/gpt-oss-120b) serves the
  *      same prompt. One provider having a bad day is not an outage.
  *   2. **Schema validation** — `generateAIObject` parses the response against a
  *      Zod schema. LLMs return malformed or half-shaped JSON often enough that
@@ -65,7 +65,7 @@ async function generateWithGemini(opts: AIGenerateOptions): Promise<string> {
   const ai = new GoogleGenAI({ apiKey });
 
   const response = await ai.models.generateContent({
-    model: "gemini-2.0-flash",
+    model: "gemini-3.8-flash",
     contents: opts.prompt,
     config:
       opts.jsonMode !== false
@@ -83,7 +83,7 @@ async function generateWithGroq(opts: AIGenerateOptions): Promise<string> {
   if (!apiKey) throw new Error("GROQ_API_KEY is not set");
 
   const body: Record<string, unknown> = {
-    model: "llama-3.3-70b-versatile",
+    model: "openai/gpt-oss-120b",
     messages: [
       {
         role: "system",
@@ -193,6 +193,10 @@ interface GenerateObjectOptions<T> {
  * Attempts, in order, until one yields a value satisfying `schema`:
  *   provider A → provider A with repair prompt → provider B → provider B repair
  *
+ * The repair step only follows a response that failed validation. A provider
+ * error (overloaded, rate-limited, retired model) moves straight to the next
+ * provider, since there is no output to repair.
+ *
  * @throws QuotaError if the user's daily allowance is spent.
  * @throws AIError    if no attempt produced a valid object.
  */
@@ -212,9 +216,11 @@ export async function generateAIObject<T>(
   const startedAt = Date.now();
 
   let lastError: unknown;
+  let calls = 0;
 
   for (const name of providers) {
     for (let attempt = 0; attempt < 2; attempt++) {
+      calls++;
       const prompt =
         attempt === 0
           ? opts.prompt
@@ -222,8 +228,23 @@ export async function generateAIObject<T>(
               (lastError as Error)?.message ?? lastError
             }\nReturn ONLY the corrected JSON object. No prose, no markdown fences.`;
 
+      // A provider that refuses (503 overloaded, 404 retired model, 429) gets
+      // no repair attempt — "fix your JSON" cannot help a request that never
+      // produced any. Fail over at once; repair is only for bad output.
+      let text: string;
       try {
-        const text = await PROVIDERS[name].run({ prompt, jsonMode: true });
+        text = await PROVIDERS[name].run({ prompt, jsonMode: true });
+      } catch (error) {
+        lastError = error;
+        console.warn(
+          `[ai] ${opts.label} attempt ${attempt + 1} on ${name} failed: ${
+            (error as Error)?.message ?? error
+          }`
+        );
+        break;
+      }
+
+      try {
         const parsed = opts.schema.parse(extractJson(text));
         console.log(
           `[ai] ${JSON.stringify({
@@ -254,15 +275,13 @@ export async function generateAIObject<T>(
     `[ai] ${JSON.stringify({
       ok: false,
       label: opts.label,
-      attempts: providers.length * 2,
+      attempts: calls,
       ms: Date.now() - startedAt,
       lastError: (lastError as Error)?.message ?? String(lastError),
     })}`
   );
 
   throw new AIError(
-    `The AI could not produce a valid response for "${opts.label}" after ${
-      providers.length * 2
-    } attempts. Please try again.`
+    `The AI could not produce a valid response for "${opts.label}" after ${calls} attempts. Please try again.`
   );
 }

@@ -2,6 +2,7 @@
 
 import { ActionResponse } from "@/types";
 import { generateAIObject } from "@/lib/ai-provider";
+import { buildAnalysisPrompt } from "@/lib/analysis-prompt";
 import prisma from "@/lib/prisma";
 import { requireSyncedUserId } from "@/lib/auth";
 import { toActionError } from "@/lib/errors";
@@ -35,32 +36,7 @@ export async function analyzeResumeWithAI(
       };
     }
 
-    const prompt = `
-    You are an expert ATS (Applicant Tracking System) and senior technical recruiter.
-    Analyze the candidate's resume against the provided job description.
-
-    Return ONLY a JSON object matching this exact schema:
-    {
-      "jobTitle": string, // the job title/role extracted from the job description (e.g., "Software Engineering Intern")
-      "company": string, // the company name extracted from the job description, if missing use "Unknown"
-      "matchScore": number, // an integer from 0 to 100 representing how well the resume matches the JD
-      "summary": string, // a 2-sentence summary of the candidate's fit
-      "missingSkills": string[], // top 5 critical skills missing from the resume
-      "matchingSkills": string[], // top 5 critical skills present in both
-      "actionableFeedback": [
-        {
-          "category": string, // e.g., "Experience", "Formatting", "Impact"
-          "suggestion": string // specific advice to improve the resume
-        }
-      ]
-    }
-
-    --- RESUME ---
-    ${resumeText.substring(0, 10000)}
-
-    --- JOB DESCRIPTION ---
-    ${jd.substring(0, 10000)}
-    `;
+    const prompt = buildAnalysisPrompt(resumeText, jd);
 
     const { data } = await generateAIObject({
       prompt,

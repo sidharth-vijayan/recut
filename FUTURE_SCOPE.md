@@ -95,7 +95,7 @@ application card with a download link. Things to decide first:
       clean-SaaS direction. The architecture rules in `CLAUDE.md` (auth helpers,
       `userId`-scoped mutations, `ActionResponse`) are the part worth keeping;
       the styling is disposable. Item 2 above is a prerequisite, not a separate job.
-- [ ] **Resume metrics — scheduled.** Sidharth wants to be guided through it,
+- [x] **Resume metrics — built 21 Dec 2026, shipped 25 Dec.** Still to add: Vercel Observability + Supabase Reports numbers. Results + bullets in `docs/metrics.md`. Also fixed: both AI models retired; AI model health check added to `.github/workflows/keepalive.yml` (needs repo secrets GEMINI_API_KEY + GROQ_API_KEY). Original plan: Sidharth wants to be guided through it,
       either tomorrow (19 Dec 2026) or in the last internship week, 27-31 Dec.
       Engineering metrics, **not** user counts (Recut has ~no users). Steps:
       1. write `scripts/bench-ai.mjs` (~20 lines): ~50 real prompts locally →
