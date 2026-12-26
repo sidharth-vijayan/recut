@@ -5,8 +5,8 @@
  * `fetch` to a model API does not:
  *
  *   1. **Failover** — Gemini (gemini-3.8-flash) is tried first; if it is down,
- *      rate-limited or misconfigured, Groq (openai/gpt-oss-120b) serves the
- *      same prompt. One provider having a bad day is not an outage.
+ *      hanging, rate-limited or misconfigured, Groq (openai/gpt-oss-120b)
+ *      serves the same prompt. One provider having a bad day is not an outage.
  *   2. **Schema validation** — `generateAIObject` parses the response against a
  *      Zod schema. LLMs return malformed or half-shaped JSON often enough that
  *      trusting `JSON.parse` alone means shipping crashes to users.
@@ -58,11 +58,17 @@ export class AIError extends Error {
 // Providers
 // ---------------------------------------------------------------------------
 
+// An overloaded Gemini can hold a request open for minutes before refusing it.
+// Past this, Groq (median under 2s) answers sooner than waiting would.
+// ponytail: a guess, not measured against healthy Gemini latency. Raise it if
+// the logs show good answers being cut off; Google rejects anything under 10s.
+const GEMINI_TIMEOUT_MS = 20_000;
+
 async function generateWithGemini(opts: AIGenerateOptions): Promise<string> {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) throw new Error("GEMINI_API_KEY is not set");
 
-  const ai = new GoogleGenAI({ apiKey });
+  const ai = new GoogleGenAI({ apiKey, httpOptions: { timeout: GEMINI_TIMEOUT_MS } });
 
   const response = await ai.models.generateContent({
     model: "gemini-3.8-flash",

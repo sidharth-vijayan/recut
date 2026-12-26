@@ -6,10 +6,11 @@ import { z } from "zod";
  * made, in what order, and how many. No network, no quota.
  */
 
-const gemini = vi.fn<() => Promise<{ text: string }>>();
+const gemini = vi.fn<(timeout?: number) => Promise<{ text: string }>>();
 vi.mock("@google/genai", () => ({
   GoogleGenAI: class {
-    models = { generateContent: () => gemini() };
+    constructor(private opts: { httpOptions?: { timeout?: number } }) {}
+    models = { generateContent: () => gemini(this.opts.httpOptions?.timeout) };
   },
 }));
 vi.mock("@/lib/quota", () => ({ consumeAiCredit: async () => {} }));
@@ -57,6 +58,26 @@ describe("generateAIObject", () => {
     expect(await run()).toEqual({ data: { score: 60 }, provider: "groq" });
     expect(gemini).toHaveBeenCalledTimes(1);
     expect(groq).toHaveBeenCalledTimes(1);
+  });
+
+  it("fails over when Gemini hangs instead of answering", async () => {
+    vi.useFakeTimers();
+    try {
+      // Like the real SDK: aborts at the configured timeout, or never settles.
+      gemini.mockImplementation(
+        (timeout) =>
+          new Promise((_, reject) => {
+            if (timeout) setTimeout(() => reject(new Error("aborted")), timeout);
+          })
+      );
+      groq.mockResolvedValueOnce(groqSays('{"score": 60}'));
+      const result = run();
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(groq).toHaveBeenCalledTimes(1);
+      expect(await result).toEqual({ data: { score: 60 }, provider: "groq" });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("throws AIError once every provider has failed", async () => {

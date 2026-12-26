@@ -29,7 +29,8 @@ jobs:
   # failed silently for weeks. This sends each model named in
   # src/lib/ai-provider.ts a 1-token request and fails (so GitHub emails you)
   # on 404 (retired) or 400/401/403 (bad key/request). 429 (quota) and 5xx
-  # (overloaded) count as alive. A metadata lookup is NOT enough: Google kept
+  # (overloaded) count as alive, and no answer within 30s only warns: an
+  # overloaded Gemini can hang for minutes. A metadata lookup is NOT enough: Google kept
   # answering 200 for the retired gemini-2.0-flash while refusing to generate.
   # Needs repo secrets GEMINI_API_KEY and GROQ_API_KEY (same values as Vercel).
   ai-models:
@@ -51,14 +52,15 @@ jobs:
           check() { # name, http code
             case "$2" in
               200|429|5??) echo "$1: alive (HTTP $2)" ;;
+              000) echo "::warning::$1: no answer in 30s (overloaded?), not checked this time" ;;
               *) echo "::error::$1 -> HTTP $2 (404 = model retired; 400/401/403 = key or request problem)"; status=1 ;;
             esac
           }
-          check "Gemini $gemini" "$(curl -s -o /dev/null -w '%{http_code}' \
+          check "Gemini $gemini" "$(curl -s --max-time 30 -o /dev/null -w '%{http_code}' \
             -H "x-goog-api-key: $GEMINI_API_KEY" -H 'Content-Type: application/json' \
             -d '{"contents":[{"parts":[{"text":"ok"}]}],"generationConfig":{"maxOutputTokens":1}}' \
             "https://generativelanguage.googleapis.com/v1beta/models/$gemini:generateContent")"
-          check "Groq $groq" "$(curl -s -o /dev/null -w '%{http_code}' \
+          check "Groq $groq" "$(curl -s --max-time 30 -o /dev/null -w '%{http_code}' \
             -H "Authorization: Bearer $GROQ_API_KEY" -H 'Content-Type: application/json' \
             -d "{\"model\":\"$groq\",\"messages\":[{\"role\":\"user\",\"content\":\"ok\"}],\"max_tokens\":1}" \
             https://api.groq.com/openai/v1/chat/completions)"
