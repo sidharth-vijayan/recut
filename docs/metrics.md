@@ -3,7 +3,7 @@
 Every number here comes from a file in `scripts/bench-results/` (raw output of
 `npm run bench:ai`) or from the repo itself. Re-run before quoting anything new.
 
-Measured 21 Dec 2026, on the real `generateAIObject` pipeline with the real
+Measured 21 and 27 Dec 2026, on the real `generateAIObject` pipeline with the real
 analysis prompt, fictional resume and job descriptions.
 
 ## What happened
@@ -17,12 +17,12 @@ analysis prompt, fictional resume and job descriptions.
    never succeed. It now fails over immediately on provider errors and keeps
    repair-retry for invalid output only. Unit-tested
    (`src/lib/ai-provider.test.ts`); the new tests fail against the old code.
-3. **Outage alerting added.** A daily GitHub Actions job sends each model a
+3. **Outage alerting added.** An every-other-day GitHub Actions job sends each model a
    1-token request and fails (emailing the owner) on 404. A metadata-only check
    was tried first and rejected: Google still returned 200 for the retired
    model's metadata.
 
-## Numbers
+## Numbers: Gemini out of quota (21 Dec)
 
 Conditions for all three runs: Gemini's free daily quota was exhausted (every
 call 429), so every request had to fail over to Groq — a real primary-provider
@@ -38,25 +38,41 @@ outage.
   the benchmark's own pacing — identical in both runs, so the comparison holds.
 - Latency barely changed: the removed call was a fast 429. The win is calls
   (−37%), and with it provider quota, not speed. Don't claim a latency gain.
-- Not measured yet: first-try success and repair-retry rate under normal
-  conditions — Gemini was out of quota all day. Re-run when it resets
-  (`BENCH_RUNS=30 BENCH_GAP_MS=8000 npm run bench:ai`).
 
-## Repo facts (21 Dec 2026)
+## Numbers: Gemini overloaded (27 Dec)
 
-137 commits since May 2026 · ~13.4k lines of TypeScript · 53 tests (incl. a
+Every Gemini call failed: 6 hung until the 20s deadline added in `b1d6a01`, 3
+were refused with 503 "high demand". Raw requests without that deadline, sent
+minutes earlier, were still unanswered after 50s (checked by hand, no file).
+
+| File | Requests | Succeeded | Provider calls / request | p50 | Max |
+|---|---|---|---|---|---|
+| `2026-12-26-gemini-overloaded.json` (UTC date) | 9 | **9 (100%)** | 2.00 | 19.8s | **20.4s** |
+
+- The deadline works, but the wait is nearly all Gemini: Groq answers in about
+  1-2s. While Gemini hangs, every user waits about 20s.
+- Not measured yet: first-try success, repair-retry rate and latency with a
+  healthy Gemini. It was out of quota or overloaded on both days, so the 20s
+  deadline is still a guess. The free daily allowance had also run out by
+  request 19 of a 30-request run on 21 Dec, so keep a run to about 15
+  (`BENCH_RUNS=15 BENCH_GAP_MS=8000 npm run bench:ai`).
+
+## Repo facts (27 Dec 2026)
+
+139 commits since May 2026 · ~13.6k lines of TypeScript · 54 tests (incl. a
 cross-account isolation suite covering 13 write paths) · CI gate: lint,
 typecheck, test, build · 40 server actions.
 
 ## Resume bullets (only measured claims)
 
 - Built a schema-validated LLM pipeline (Zod) with automatic Gemini→Groq
-  failover and repair-retry; served **100% of requests (15/15)** during a full
-  primary-provider outage at **1.7s median latency**.
+  failover and repair-retry; served **100% of normally paced requests (24/24)**
+  across two real primary-provider outages: **1.7s median** when the primary refused outright,
+  **20.4s worst case** when it hung.
 - Cut wasted provider calls per request by **37% (3.17 → 2.0)** by failing over
   immediately on provider errors, verified by a benchmark harness and unit
   tests that fail against the old logic.
 - Caught a silent production outage (both LLM models retired upstream) with
-  that harness, and added a daily CI probe that alerts on model retirement.
-- Shipped with **53 automated tests**, including a cross-account isolation
+  that harness, and added a scheduled CI probe that alerts on model retirement.
+- Shipped with **54 automated tests**, including a cross-account isolation
   suite, behind a lint/typecheck/test/build CI gate.
