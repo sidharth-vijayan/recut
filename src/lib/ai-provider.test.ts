@@ -15,10 +15,10 @@ vi.mock("@google/genai", () => ({
 }));
 vi.mock("@/lib/quota", () => ({ consumeAiCredit: async () => {} }));
 
-const groq = vi.fn<() => Promise<Response>>();
-vi.stubGlobal("fetch", () => groq());
-const groqSays = (content: string) =>
-  new Response(JSON.stringify({ choices: [{ message: { content } }] }));
+const groq = vi.fn<(init: RequestInit) => Promise<Response>>();
+vi.stubGlobal("fetch", (_url: string, init: RequestInit) => groq(init));
+const groqSays = (content: string, finish_reason = "stop") =>
+  new Response(JSON.stringify({ choices: [{ message: { content }, finish_reason }] }));
 
 process.env.GEMINI_API_KEY = "test";
 process.env.GROQ_API_KEY = "test";
@@ -26,7 +26,7 @@ vi.spyOn(console, "log").mockImplementation(() => {});
 vi.spyOn(console, "warn").mockImplementation(() => {});
 vi.spyOn(console, "error").mockImplementation(() => {});
 
-const { generateAIObject, AIError } = await import("./ai-provider");
+const { generateAIContent, generateAIObject, AIError } = await import("./ai-provider");
 const schema = z.object({ score: z.number() });
 const run = () => generateAIObject({ prompt: "p", schema, label: "test" });
 
@@ -37,32 +37,47 @@ beforeEach(() => {
 
 describe("generateAIObject", () => {
   it("answers from the first provider when its output is valid", async () => {
-    gemini.mockResolvedValueOnce({ text: '{"score": 80}' });
-    expect(await run()).toEqual({ data: { score: 80 }, provider: "gemini" });
-    expect(gemini).toHaveBeenCalledTimes(1);
-    expect(groq).not.toHaveBeenCalled();
+    groq.mockResolvedValueOnce(groqSays('{"score": 80}'));
+    expect(await run()).toEqual({ data: { score: 80 }, provider: "groq" });
+    expect(groq).toHaveBeenCalledTimes(1);
+    expect(gemini).not.toHaveBeenCalled();
   });
 
   it("repairs invalid output on the same provider before failing over", async () => {
-    gemini
-      .mockResolvedValueOnce({ text: '{"score": "high"}' })
-      .mockResolvedValueOnce({ text: '{"score": 75}' });
-    expect(await run()).toEqual({ data: { score: 75 }, provider: "gemini" });
-    expect(gemini).toHaveBeenCalledTimes(2);
-    expect(groq).not.toHaveBeenCalled();
+    groq
+      .mockResolvedValueOnce(groqSays('{"score": "high"}'))
+      .mockResolvedValueOnce(groqSays('{"score": 75}'));
+    expect(await run()).toEqual({ data: { score: 75 }, provider: "groq" });
+    expect(groq).toHaveBeenCalledTimes(2);
+    expect(gemini).not.toHaveBeenCalled();
   });
 
   it("fails over at once when a provider errors — no pointless repair call", async () => {
-    gemini.mockRejectedValue(new Error("503 high demand"));
-    groq.mockResolvedValueOnce(groqSays('{"score": 60}'));
-    expect(await run()).toEqual({ data: { score: 60 }, provider: "groq" });
-    expect(gemini).toHaveBeenCalledTimes(1);
+    groq.mockResolvedValue(new Response("rate limited", { status: 429 }));
+    gemini.mockResolvedValueOnce({ text: '{"score": 60}' });
+    expect(await run()).toEqual({ data: { score: 60 }, provider: "gemini" });
     expect(groq).toHaveBeenCalledTimes(1);
+    expect(gemini).toHaveBeenCalledTimes(1);
   });
 
-  it("fails over when Gemini hangs instead of answering", async () => {
+  it("fails over when Groq hangs instead of answering", async () => {
+    // Like real fetch: rejects once its signal aborts, or never settles.
+    const timeout = vi.spyOn(AbortSignal, "timeout").mockReturnValue(AbortSignal.abort());
+    groq.mockImplementation(
+      ({ signal }) =>
+        new Promise((_, reject) => {
+          if (signal?.aborted) reject(signal.reason);
+        })
+    );
+    gemini.mockResolvedValueOnce({ text: '{"score": 60}' });
+    expect(await run()).toEqual({ data: { score: 60 }, provider: "gemini" });
+    timeout.mockRestore();
+  });
+
+  it("gives up on a hanging Gemini too, rather than waiting forever", async () => {
     vi.useFakeTimers();
     try {
+      groq.mockResolvedValue(new Response("rate limited", { status: 429 }));
       // Like the real SDK: aborts at the configured timeout, or never settles.
       gemini.mockImplementation(
         (timeout) =>
@@ -70,21 +85,44 @@ describe("generateAIObject", () => {
             if (timeout) setTimeout(() => reject(new Error("aborted")), timeout);
           })
       );
-      groq.mockResolvedValueOnce(groqSays('{"score": 60}'));
-      const result = run();
+      const result = expect(run()).rejects.toBeInstanceOf(AIError);
       await vi.advanceTimersByTimeAsync(30_000);
-      expect(groq).toHaveBeenCalledTimes(1);
-      expect(await result).toEqual({ data: { score: 60 }, provider: "groq" });
+      await result;
     } finally {
       vi.useRealTimers();
     }
   });
 
   it("throws AIError once every provider has failed", async () => {
-    gemini.mockRejectedValue(new Error("404 model retired"));
     groq.mockResolvedValue(new Response("gone", { status: 404 }));
+    gemini.mockRejectedValue(new Error("404 model retired"));
     await expect(run()).rejects.toBeInstanceOf(AIError);
-    expect(gemini).toHaveBeenCalledTimes(1);
     expect(groq).toHaveBeenCalledTimes(1);
+    expect(gemini).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("Groq responses", () => {
+  const prose = () => generateAIContent({ prompt: "p", jsonMode: false });
+
+  it("asks for JSON on object calls and never on prose calls", async () => {
+    groq.mockImplementation(async () => groqSays('{"score": 1}'));
+    await run();
+    await prose();
+    const [object, text] = groq.mock.calls.map(([init]) => String(init.body));
+    expect(object).toContain("json_object");
+    expect(object).toContain("valid JSON");
+    expect(text).not.toMatch(/json/i);
+  });
+
+  it("replaces the hyphens and spaces that ATS and PDF fonts can't read", async () => {
+    groq.mockResolvedValueOnce(groqSays("PCI\u2011DSS in 4.1\u202fs — it’s done"));
+    expect((await prose()).text).toBe("PCI-DSS in 4.1 s — it’s done");
+  });
+
+  it("fails over instead of returning a letter that was cut off", async () => {
+    groq.mockResolvedValueOnce(groqSays("Dear hiring team, I am", "length"));
+    gemini.mockResolvedValueOnce({ text: "Dear hiring team, hello." });
+    expect(await prose()).toEqual({ text: "Dear hiring team, hello.", provider: "gemini" });
   });
 });

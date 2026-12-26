@@ -79,7 +79,7 @@ invent experience, employers or metrics they haven't given you. If the context
 doesn't contain what you'd need, say so and ask for it.
 
 Keep answers under 250 words. Use plain prose or short bullet lists. No preamble,
-no "great question", no markdown headers.
+no "great question", no markdown headers or **bold** — it is shown as plain text.
 
 --- CANDIDATE'S RESUME ---
 ${resume?.parsedText?.substring(0, 6000) ?? "No resume uploaded yet."}

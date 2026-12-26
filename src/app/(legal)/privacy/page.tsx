@@ -125,11 +125,11 @@ export default function PrivacyPage() {
 
       <ul>
         <li>
-          <strong>Google (Gemini API)</strong> — used first.
+          <strong>Groq</strong> — used first.
         </li>
         <li>
-          <strong>Groq</strong> — used automatically when Gemini is unavailable
-          or rate-limited.
+          <strong>Google (Gemini API)</strong> — used automatically when Groq is
+          unavailable or rate-limited.
         </li>
       </ul>
 

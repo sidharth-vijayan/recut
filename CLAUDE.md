@@ -20,7 +20,7 @@ separates this from every other resume checker.
 
 Next.js 16 (App Router, Server Actions) · React 19 · TypeScript 5 (strict) ·
 Tailwind v4 + shadcn/ui · Supabase (auth + storage) · Prisma 7 on Supabase
-Postgres · Gemini → Groq AI failover · Recharts · Vitest · GitHub Actions → Vercel
+Postgres · Groq → Gemini AI failover · Recharts · Vitest · GitHub Actions → Vercel
 
 **Next.js 16 note:** middleware is `src/proxy.ts` (renamed upstream). Read
 `node_modules/next/dist/docs/` before assuming any API matches older Next.

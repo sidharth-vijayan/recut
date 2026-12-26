@@ -4,7 +4,8 @@ Every number here comes from a file in `scripts/bench-results/` (raw output of
 `npm run bench:ai`) or from the repo itself. Re-run before quoting anything new.
 
 Measured 21 and 27 Dec 2026, on the real `generateAIObject` pipeline with the real
-analysis prompt, fictional resume and job descriptions.
+analysis prompt, fictional resume and job descriptions. Every run before
+"Groq first" below used the old order: Gemini, then Groq.
 
 ## What happened
 
@@ -50,29 +51,42 @@ minutes earlier, were still unanswered after 50s (checked by hand, no file).
 | `2026-12-26-gemini-overloaded.json` (UTC date) | 9 | **9 (100%)** | 2.00 | 19.8s | **20.4s** |
 
 - The deadline works, but the wait is nearly all Gemini: Groq answers in about
-  1-2s. While Gemini hangs, every user waits about 20s.
-- Not measured yet: first-try success, repair-retry rate and latency with a
-  healthy Gemini. It was out of quota or overloaded on both days, so the 20s
-  deadline is still a guess. The free daily allowance had also run out by
-  request 19 of a 30-request run on 21 Dec, so keep a run to about 15
+  1-2s. While Gemini hung, every user waited about 20s.
+
+## Numbers: Groq first (27 Dec, same night)
+
+The order was swapped because of the run above: Groq first, Gemini as backup.
+
+| File | Requests | First-try success | Provider calls / request | p50 | Max |
+|---|---|---|---|---|---|
+| `2026-12-26-groq-first.json` (UTC date) | 15 | **15 (100%)** | **1.00** | **1.3s** | **1.8s** |
+
+- Median 19.8s → 1.3s, but that compares against an *overloaded* Gemini. Don't
+  claim it as a general speed-up: a healthy Gemini was never measured.
+- No response needed a repair, so the repair-retry rate is still unmeasured.
+- Speed and valid JSON were measured; answer quality of Groq vs Gemini was not.
+- Groq's free tier reported 100 requests a day and 8,000 tokens a minute
+  (response headers, 27 Dec), shared by all users. Gemini's allowance had run
+  out by request 19 of a run on 21 Dec. Keep a run to about 15
   (`BENCH_RUNS=15 BENCH_GAP_MS=8000 npm run bench:ai`).
 
 ## Repo facts (27 Dec 2026)
 
-139 commits since May 2026 · ~13.6k lines of TypeScript · 54 tests (incl. a
+141 commits since May 2026 · ~13.6k lines of TypeScript · 58 tests (incl. a
 cross-account isolation suite covering 13 write paths) · CI gate: lint,
 typecheck, test, build · 40 server actions.
 
 ## Resume bullets (only measured claims)
 
-- Built a schema-validated LLM pipeline (Zod) with automatic Gemini→Groq
-  failover and repair-retry; served **100% of normally paced requests (24/24)**
-  across two real primary-provider outages: **1.7s median** when the primary refused outright,
-  **20.4s worst case** when it hung.
+- Built a schema-validated LLM pipeline (Zod) with repair-retry and automatic
+  failover between two providers (Groq, Gemini); served **100% of normally paced
+  requests (24/24)** across two real primary-provider outages.
+- Used benchmark data to reorder those providers, cutting median response time
+  during a real outage from **19.8s to 1.3s**.
 - Cut wasted provider calls per request by **37% (3.17 → 2.0)** by failing over
   immediately on provider errors, verified by a benchmark harness and unit
   tests that fail against the old logic.
 - Caught a silent production outage (both LLM models retired upstream) with
   that harness, and added a scheduled CI probe that alerts on model retirement.
-- Shipped with **54 automated tests**, including a cross-account isolation
+- Shipped with **58 automated tests**, including a cross-account isolation
   suite, behind a lint/typecheck/test/build CI gate.

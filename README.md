@@ -76,10 +76,9 @@ The parts that were more interesting than CRUD.
 
 A single-provider AI feature is down whenever that provider is. Every AI call in
 the app goes through [`src/lib/ai-provider.ts`](src/lib/ai-provider.ts), which
-tries Gemini (`gemini-3.8-flash`) first and falls back to Groq
-(`openai/gpt-oss-120b`) on failure. Groq is reached over its
-OpenAI-compatible REST endpoint, so the fallback path costs zero extra
-dependencies.
+tries Groq (`openai/gpt-oss-120b`) first and falls back to Gemini
+(`gemini-3.8-flash`) on failure. Groq is reached over its OpenAI-compatible
+REST endpoint, so the second provider costs zero extra dependencies.
 
 ### Treating model output as untrusted input
 
@@ -145,7 +144,7 @@ a word carries the meaning. A table view is one click away.
 | Styling | Tailwind CSS v4 + shadcn/ui |
 | Auth | Supabase Auth (SSR cookies via `@supabase/ssr`) |
 | Database | Supabase Postgres via Prisma 7 |
-| AI | Google Gemini → Groq failover |
+| AI | Groq → Google Gemini failover |
 | Docs | `pdf-parse`, `mammoth` (in), `jspdf`, `docx` (out) |
 | Charts | Recharts |
 | Testing | Vitest |

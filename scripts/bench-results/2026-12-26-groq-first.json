@@ -1,0 +1,24 @@
+{
+  "date": "2026-12-26T21:35:46.859Z",
+  "providers": [
+    "groq",
+    "gemini"
+  ],
+  "runs": 15,
+  "succeeded": 15,
+  "successRate": 1,
+  "firstTrySuccess": 15,
+  "repairedOnSameProvider": 0,
+  "servedByFallback": 0,
+  "exhausted": 0,
+  "providerCallsPerRequest": 1,
+  "recoveryRate": null,
+  "latencyMs": {
+    "p50": 1285,
+    "p95": 1816,
+    "max": 1816
+  },
+  "byProvider": {
+    "groq": 15
+  }
+}

@@ -4,9 +4,11 @@
  * Every AI call in this app goes through here, which buys three things a bare
  * `fetch` to a model API does not:
  *
- *   1. **Failover** — Gemini (gemini-3.8-flash) is tried first; if it is down,
- *      hanging, rate-limited or misconfigured, Groq (openai/gpt-oss-120b)
+ *   1. **Failover** — Groq (openai/gpt-oss-120b) is tried first; if it is down,
+ *      hanging, rate-limited or misconfigured, Gemini (gemini-3.8-flash)
  *      serves the same prompt. One provider having a bad day is not an outage.
+ *      Groq leads because it answers in 1-2s and its free daily allowance is
+ *      larger; see docs/metrics.md.
  *   2. **Schema validation** — `generateAIObject` parses the response against a
  *      Zod schema. LLMs return malformed or half-shaped JSON often enough that
  *      trusting `JSON.parse` alone means shipping crashes to users.
@@ -58,17 +60,18 @@ export class AIError extends Error {
 // Providers
 // ---------------------------------------------------------------------------
 
-// An overloaded Gemini can hold a request open for minutes before refusing it.
-// Past this, Groq (median under 2s) answers sooner than waiting would.
-// ponytail: a guess, not measured against healthy Gemini latency. Raise it if
-// the logs show good answers being cut off; Google rejects anything under 10s.
-const GEMINI_TIMEOUT_MS = 20_000;
+// An overloaded provider can hold a request open for minutes before refusing
+// it (seen on Gemini). Past this, give up on it and move on.
+// ponytail: one limit for both. Groq's measured p95 is 6.6s; healthy Gemini is
+// unmeasured. Raise it if the logs show good answers being cut off; Google
+// rejects anything under 10s.
+const PROVIDER_TIMEOUT_MS = 20_000;
 
 async function generateWithGemini(opts: AIGenerateOptions): Promise<string> {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) throw new Error("GEMINI_API_KEY is not set");
 
-  const ai = new GoogleGenAI({ apiKey, httpOptions: { timeout: GEMINI_TIMEOUT_MS } });
+  const ai = new GoogleGenAI({ apiKey, httpOptions: { timeout: PROVIDER_TIMEOUT_MS } });
 
   const response = await ai.models.generateContent({
     model: "gemini-3.8-flash",
@@ -90,19 +93,22 @@ async function generateWithGroq(opts: AIGenerateOptions): Promise<string> {
 
   const body: Record<string, unknown> = {
     model: "openai/gpt-oss-120b",
-    messages: [
+    messages: [{ role: "user", content: opts.prompt }],
+    temperature: 0.3,
+    max_tokens: 4096,
+  };
+
+  // JSON calls only: on a prose call this instruction wins over the prompt, and
+  // chat answers reach the user as raw `{"answer": ...}`.
+  if (opts.jsonMode !== false) {
+    body.messages = [
       {
         role: "system",
         content:
           "You are a precise AI assistant. Always respond ONLY with valid JSON — no markdown fences, no commentary, no trailing text.",
       },
       { role: "user", content: opts.prompt },
-    ],
-    temperature: 0.3,
-    max_tokens: 4096,
-  };
-
-  if (opts.jsonMode !== false) {
+    ];
     body.response_format = { type: "json_object" };
   }
 
@@ -113,6 +119,7 @@ async function generateWithGroq(opts: AIGenerateOptions): Promise<string> {
       "Content-Type": "application/json",
     },
     body: JSON.stringify(body),
+    signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
   });
 
   if (!res.ok) {
@@ -120,9 +127,15 @@ async function generateWithGroq(opts: AIGenerateOptions): Promise<string> {
   }
 
   const data = await res.json();
-  const text = data?.choices?.[0]?.message?.content;
+  const choice = data?.choices?.[0];
+  const text: string | undefined = choice?.message?.content;
   if (!text) throw new Error("Groq returned an empty response.");
-  return text;
+  // Cut off mid-sentence: a prose caller would save it as if it were complete.
+  if (choice.finish_reason === "length") throw new Error("Groq ran out of output tokens.");
+
+  // This model writes "PCI‑DSS" with a non-breaking hyphen and "4.1 s" with a
+  // narrow space. ATS keyword matching misses both and the PDF font has neither.
+  return text.replace(/[\u2010\u2011]/g, "-").replace(/[\u00a0\u2009\u202f]/g, " ");
 }
 
 const PROVIDERS: Record<
@@ -135,7 +148,7 @@ const PROVIDERS: Record<
 
 /** Providers that actually have a key configured, in preference order. */
 export function availableProviders(): AIProviderName[] {
-  return (["gemini", "groq"] as const).filter((p) => !!process.env[PROVIDERS[p].envKey]);
+  return (["groq", "gemini"] as const).filter((p) => !!process.env[PROVIDERS[p].envKey]);
 }
 
 export function isAIConfigured(): boolean {
@@ -147,7 +160,7 @@ export function isAIConfigured(): boolean {
 // ---------------------------------------------------------------------------
 
 /**
- * Generate raw text with automatic Gemini → Groq failover.
+ * Generate raw text with automatic Groq → Gemini failover.
  * Prefer `generateAIObject` when you expect structured output.
  *
  * @throws AIError if every configured provider fails.

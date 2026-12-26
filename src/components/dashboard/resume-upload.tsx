@@ -174,7 +174,7 @@ export function ResumeUpload({ onUploadSuccess }: ResumeUploadProps) {
           moment someone hands over a document full of personal data. */}
       <p className="mt-3 text-center text-xs leading-relaxed text-muted-foreground">
         Your file is stored privately and the text inside it is sent to
-        third-party AI providers (Google, and Groq as fallback) when you run an
+        third-party AI providers (Groq, and Google as fallback) when you run an
         analysis. You can delete it any time.{" "}
         <Link href="/privacy#ai" className="underline underline-offset-2 hover:text-foreground">
           How your resume is handled
