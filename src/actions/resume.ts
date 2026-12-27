@@ -3,26 +3,46 @@
 import crypto from "crypto";
 
 import { revalidatePath } from "next/cache";
-import { PDFParse } from "pdf-parse";
-import mammoth from "mammoth";
 
 import { ActionResponse } from "@/types";
 import prisma from "@/lib/prisma";
 import { createClient } from "@/lib/supabase/server";
 import { requireWritableUserId } from "@/lib/auth";
+import { isDocxTooLarge } from "@/lib/docx-size";
 import { toActionError } from "@/lib/errors";
 import { uuidInput } from "@/lib/schemas";
+import { MAX_UPLOAD_MB, removeResumeFiles } from "@/lib/storage";
 
-/**
- * Upload cap. The file is read fully into memory to be parsed, so without a
- * limit any signed-in user can exhaust the server's heap with one request.
- * Real resumes are well under a megabyte.
- */
-const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
+/** Longest resume text we keep, uploaded or edited. */
+const MAX_TEXT_LENGTH = 100_000;
 
 const PDF_MIME = "application/pdf";
 const DOCX_MIME =
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+
+/**
+ * The parsers load here, not at the top of the file. pdf.js needs native parts
+ * that a serverless build can leave out, and while they were missing a top-level
+ * import broke every action on the same page, Sign Out included.
+ */
+async function extractText(buffer: Buffer, isPdf: boolean): Promise<string> {
+  if (!isPdf) {
+    const { default: mammoth } = await import("mammoth");
+    return (await mammoth.extractRawText({ buffer })).value;
+  }
+
+  // Must come first: it brings those native parts, and pdf.js looks for them.
+  await import("pdf-parse/worker");
+  const { PDFParse } = await import("pdf-parse");
+  const parser = new PDFParse({ data: new Uint8Array(buffer) });
+  try {
+    return (await parser.getText()).text;
+  } finally {
+    // Always release the parser, including when getText throws, or the
+    // worker leaks for the lifetime of the server process.
+    await parser.destroy();
+  }
+}
 
 export async function uploadAndParseResume(
   formData: FormData
@@ -37,11 +57,8 @@ export async function uploadAndParseResume(
     if (file.size === 0) {
       return { success: false, error: "That file is empty." };
     }
-    if (file.size > MAX_UPLOAD_BYTES) {
-      return {
-        success: false,
-        error: `That file is ${(file.size / 1024 / 1024).toFixed(1)} MB. Please upload a resume under 5 MB.`,
-      };
+    if (file.size > MAX_UPLOAD_MB * 1024 * 1024) {
+      return { success: false, error: `Please upload a resume under ${MAX_UPLOAD_MB} MB.` };
     }
 
     // `file.type` is set by the browser and is not trustworthy on its own, so
@@ -58,22 +75,14 @@ export async function uploadAndParseResume(
     }
 
     const buffer = Buffer.from(await file.arrayBuffer());
-    let parsedText = "";
+    const tooLong = "That file holds far more than a resume. Please upload a shorter one.";
+    if (isDocx && (await isDocxTooLarge(buffer))) return { success: false, error: tooLong };
 
-    if (isPdf) {
-      const parser = new PDFParse({ data: new Uint8Array(buffer) });
-      try {
-        parsedText = (await parser.getText()).text;
-      } finally {
-        // Always release the parser, including when getText throws, or the
-        // worker leaks for the lifetime of the server process.
-        await parser.destroy();
-      }
-    } else {
-      parsedText = (await mammoth.extractRawText({ buffer })).value;
-    }
+    // Some PDFs give text with NUL characters in it, which Postgres refuses.
+    const parsedText = (await extractText(buffer, isPdf)).replaceAll("\0", "");
+    if (parsedText.length > MAX_TEXT_LENGTH) return { success: false, error: tooLong };
 
-    if (!parsedText?.trim()) {
+    if (!parsedText.trim()) {
       return {
         success: false,
         error:
@@ -89,27 +98,29 @@ export async function uploadAndParseResume(
 
     if (storageError) {
       console.error("[resume] storage upload failed:", storageError);
-      return {
-        success: false,
-        error:
-          "Failed to upload the file to storage. Make sure the 'resumes' bucket exists.",
-      };
+      return { success: false, error: "Could not store that file. Please try again." };
     }
 
     // First resume becomes the default, so Overview has something to analyze
     // against without the user having to pick one.
     const existing = await prisma.resume.count({ where: { userId } });
 
-    const resume = await prisma.resume.create({
-      data: {
-        userId,
-        originalName: file.name,
-        fileUrl: storageData.path,
-        parsedText,
-        isDefault: existing === 0,
-      },
-      select: { id: true },
-    });
+    const resume = await prisma.resume
+      .create({
+        data: {
+          userId,
+          originalName: file.name,
+          fileUrl: storageData.path,
+          parsedText,
+          isDefault: existing === 0,
+        },
+        select: { id: true },
+      })
+      .catch(async (error) => {
+        // Without its row nothing would ever delete this file.
+        await removeResumeFiles(supabase, [storageData.path]);
+        throw error;
+      });
 
     revalidatePath("/dashboard/resumes");
     revalidatePath("/dashboard");
@@ -131,7 +142,7 @@ export async function updateResumeText(
     if (!parsedText.trim()) {
       return { success: false, error: "Resume text cannot be empty." };
     }
-    if (parsedText.length > 100_000) {
+    if (parsedText.length > MAX_TEXT_LENGTH) {
       return { success: false, error: "That resume text is too long." };
     }
 

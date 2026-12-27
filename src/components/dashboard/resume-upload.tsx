@@ -6,6 +6,7 @@ import { UploadCloud, FileText, CheckCircle, AlertCircle, Loader2 } from "lucide
 import { Button } from "@/components/ui/button";
 import { uploadAndParseResume } from "@/actions/resume";
 import { toast } from "@/lib/store/toast";
+import { MAX_UPLOAD_MB } from "@/lib/storage";
 
 interface ResumeUploadProps {
   onUploadSuccess?: (text: string, resumeId: string) => void;
@@ -51,10 +52,15 @@ export function ResumeUpload({ onUploadSuccess }: ResumeUploadProps) {
 
   const handleFileSelection = (selectedFile: File) => {
     const validTypes = ["application/pdf", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"];
-    if (!validTypes.includes(selectedFile.type)) {
+    const problem = !validTypes.includes(selectedFile.type)
+      ? "Please upload a PDF or DOCX file."
+      : selectedFile.size > MAX_UPLOAD_MB * 1024 * 1024
+        ? `Please upload a file under ${MAX_UPLOAD_MB} MB.`
+        : null;
+    if (problem) {
       setStatus("error");
-      setErrorMsg("Please upload a PDF or DOCX file.");
-      toast("Invalid file type", { description: "Please upload a PDF or DOCX file.", type: "error" });
+      setErrorMsg(problem);
+      toast("Can't use that file", { description: problem, type: "error" });
       return;
     }
 
@@ -140,7 +146,7 @@ export function ResumeUpload({ onUploadSuccess }: ResumeUploadProps) {
                 <span className="mt-1 block text-sm text-muted-foreground">
                   {file
                     ? `${(file.size / 1024 / 1024).toFixed(2)} MB — ready to upload`
-                    : "PDF or DOCX, up to 5 MB"}
+                    : `PDF or DOCX, up to ${MAX_UPLOAD_MB} MB`}
                 </span>
               </span>
             </label>

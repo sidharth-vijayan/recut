@@ -8,7 +8,7 @@ import { requireSyncedUserId, requireWritableUserId } from "@/lib/auth";
 import { toActionError } from "@/lib/errors";
 import { uuidInput } from "@/lib/schemas";
 import { createClient } from "@/lib/supabase/server";
-import { storagePathFromUrl } from "@/lib/storage";
+import { removeResumeFiles, storagePathFromUrl } from "@/lib/storage";
 
 export interface ResumeSummary {
   id: string;
@@ -94,17 +94,9 @@ export async function deleteResume(id: string): Promise<ActionResponse> {
     await prisma.resume.delete({ where: { id: resume.id } });
 
     // Remove the stored file too, so deleting a resume doesn't quietly leave
-    // the PDF sitting in the bucket forever. Storage failing is not worth
-    // failing the whole delete over — the row is already gone.
+    // the PDF sitting in the bucket forever.
     const objectPath = storagePathFromUrl(resume.fileUrl);
-    if (objectPath) {
-      try {
-        const supabase = await createClient();
-        await supabase.storage.from("resumes").remove([objectPath]);
-      } catch (storageError) {
-        console.warn("[resumes] orphaned storage object:", objectPath, storageError);
-      }
-    }
+    if (objectPath) await removeResumeFiles(await createClient(), [objectPath]);
 
     // Deleting the default leaves the account with none; promote the newest.
     if (resume.isDefault) {

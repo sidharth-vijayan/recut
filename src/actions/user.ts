@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import prisma from "@/lib/prisma";
 import { ActionResponse } from "@/types";
 import { requireUserProfile, requireWritableUserId } from "@/lib/auth";
-import { storagePathFromUrl } from "@/lib/storage";
+import { removeResumeFiles, storagePathFromUrl } from "@/lib/storage";
 import { createClient } from "@/lib/supabase/server";
 import { getQuota, type QuotaStatus } from "@/lib/quota";
 import { toActionError } from "@/lib/errors";
@@ -139,15 +139,8 @@ export async function deleteAccount(): Promise<ActionResponse> {
       .map((r) => storagePathFromUrl(r.fileUrl))
       .filter((path): path is string => path !== null);
 
-    if (paths.length > 0) {
-      try {
-        // Still signed in at this point, so this runs as the owner under RLS.
-        const supabase = await createClient();
-        await supabase.storage.from("resumes").remove(paths);
-      } catch (storageError) {
-        console.warn("[user] orphaned storage objects:", paths, storageError);
-      }
-    }
+    // Still signed in at this point, so this runs as the owner under RLS.
+    if (paths.length > 0) await removeResumeFiles(await createClient(), paths);
 
     await deleteAuthUser(userId);
 

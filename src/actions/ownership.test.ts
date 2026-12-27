@@ -88,7 +88,7 @@ vi.mock("@/lib/auth", async (importOriginal) => ({
 vi.mock("server-only", () => ({}));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 vi.mock("@/lib/supabase/server", () => ({
-  createClient: async () => ({ storage: { from: () => ({ remove: async () => ({}) }) } }),
+  createClient: async () => ({ storage: { from: () => ({ remove: async () => ({ data: [{}], error: null }) }) } }),
 }));
 // Reaching a model at all would mean the ownership check was skipped.
 vi.mock("@/lib/ai-provider", () => ({
@@ -100,8 +100,6 @@ vi.mock("@/lib/ai-provider", () => ({
     throw new Error("AI must not be called for another user's data");
   },
 }));
-vi.mock("pdf-parse", () => ({ PDFParse: class {} }));
-vi.mock("mammoth", () => ({ default: {} }));
 
 const { saveVaultItem, deleteVaultItem } = await import("./vault");
 const {
