@@ -12,6 +12,7 @@ import {
   FileText,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { orError } from "@/lib/utils";
 import {
   AddApplicationModal,
   type ResumeOption,
@@ -86,7 +87,7 @@ export function ApplicationsClient({ initialApplications, resumeOptions }: Appli
     setApplications(apps => apps.map(app => app.id === id ? { ...app, status } : app));
     setOpenDropdown(null);
 
-    const res = await updateApplicationStatus(id, status);
+    const res = await orError(updateApplicationStatus(id, status));
     if (!res.success) {
       toast("Error", { description: res.error, type: "error" });
       // Revert optimistic update? For now we just show error.
@@ -97,7 +98,7 @@ export function ApplicationsClient({ initialApplications, resumeOptions }: Appli
     // Optimistic update
     setApplications(apps => apps.filter(app => app.id !== id));
 
-    const res = await deleteAppAction(id);
+    const res = await orError(deleteAppAction(id));
     if (!res.success) {
       toast("Error", { description: res.error, type: "error" });
     }

@@ -72,7 +72,7 @@ The order was swapped because of the run above: Groq first, Gemini as backup.
 
 ## Repo facts (27 Dec 2026)
 
-142 commits since May 2026 · ~13.6k lines of TypeScript · 68 tests (incl. a
+140+ commits since May 2026 · ~13.6k lines of TypeScript · 68 tests (incl. a
 cross-account isolation suite covering 13 write paths) · CI gate: lint,
 typecheck, test, build · 40 server actions.
 

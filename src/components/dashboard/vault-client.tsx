@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { getVaultItems, saveVaultItem, deleteVaultItem } from "@/actions/vault";
 import { Button } from "@/components/ui/button";
+import { orError } from "@/lib/utils";
 import { Database, Plus, Trash2, Edit3, Check, Loader2, FolderHeart } from "lucide-react";
 import { toast } from "@/lib/store/toast";
 
@@ -63,7 +64,7 @@ export function VaultClient({ initialItems }: { initialItems: VaultItem[] }) {
   const [bullets, setBullets] = useState<string[]>([""]);
 
   const fetchItems = async () => {
-    const response = await getVaultItems();
+    const response = await orError(getVaultItems());
     if (response.success && response.data) {
       setItems(
         response.data.map((item) => ({
@@ -124,7 +125,7 @@ export function VaultClient({ initialItems }: { initialItems: VaultItem[] }) {
     }
 
     setSaving(true);
-    const response = await saveVaultItem(editingId, formType, formTitle, bullets);
+    const response = await orError(saveVaultItem(editingId, formType, formTitle, bullets));
     if (response.success) {
       toast("Success", { description: "Vault item saved successfully!", type: "success" });
       setShowForm(false);
@@ -138,7 +139,7 @@ export function VaultClient({ initialItems }: { initialItems: VaultItem[] }) {
   const handleDelete = async (id: string) => {
     if (!confirm("Are you sure you want to delete this Vault item?")) return;
     
-    const response = await deleteVaultItem(id);
+    const response = await orError(deleteVaultItem(id));
     if (response.success) {
       toast("Deleted", { description: "Item removed from your Vault.", type: "success" });
       fetchItems();

@@ -6,6 +6,7 @@ import Link from "next/link";
 import { FileText, Loader2, Star, Trash2 } from "lucide-react";
 
 import { Button, buttonVariants } from "@/components/ui/button";
+import { orError } from "@/lib/utils";
 import { toast } from "@/lib/store/toast";
 import { deleteResume, setDefaultResume, type ResumeSummary } from "@/actions/resumes";
 
@@ -35,7 +36,7 @@ export function ResumesClient({ resumes }: { resumes: ResumeSummary[] }) {
 
   const handleSetDefault = async (id: string) => {
     setBusyId(id);
-    const res = await setDefaultResume(id);
+    const res = await orError(setDefaultResume(id));
     setBusyId(null);
 
     if (res.success) {
@@ -51,7 +52,7 @@ export function ResumesClient({ resumes }: { resumes: ResumeSummary[] }) {
 
   const handleDelete = async (id: string) => {
     setBusyId(id);
-    const res = await deleteResume(id);
+    const res = await orError(deleteResume(id));
     setBusyId(null);
     setConfirmId(null);
 

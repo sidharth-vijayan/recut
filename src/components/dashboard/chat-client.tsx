@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Loader2, Send, Sparkles } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { orError } from "@/lib/utils";
 import { askCareerQuestion, type ChatMessage } from "@/actions/chat";
 
 const SUGGESTIONS = [
@@ -39,7 +40,7 @@ export function ChatClient() {
     setMessages((m) => [...m, { role: "user", content: trimmed }]);
     setIsLoading(true);
 
-    const res = await askCareerQuestion(trimmed, priorHistory);
+    const res = await orError(askCareerQuestion(trimmed, priorHistory));
 
     setIsLoading(false);
 

@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 
 import { Button, buttonVariants } from "@/components/ui/button";
+import { orError } from "@/lib/utils";
 import { toast } from "@/lib/store/toast";
 import {
   answerInterviewQuestion,
@@ -96,12 +97,12 @@ function NewSessionForm({
     e.preventDefault();
     setIsLoading(true);
 
-    const res = await createInterviewSession(
+    const res = await orError(createInterviewSession(
       resumeId,
       jobTitle,
       company,
       jobDescription
-    );
+    ));
 
     setIsLoading(false);
 
@@ -229,7 +230,7 @@ function SessionList({
   if (sessions.length === 0) return null;
 
   const handleDelete = async (id: string) => {
-    const res = await deleteInterviewSession(id);
+    const res = await orError(deleteInterviewSession(id));
     if (res.success) {
       toast("Session deleted", { type: "success" });
       router.refresh();
@@ -380,7 +381,7 @@ function QuestionCard({
 
   const handleSubmit = async () => {
     setIsLoading(true);
-    const res = await answerInterviewQuestion(sessionId, question.id, answer);
+    const res = await orError(answerInterviewQuestion(sessionId, question.id, answer));
     setIsLoading(false);
 
     if (res.success && res.data) {

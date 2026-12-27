@@ -69,6 +69,10 @@ Actions return `ActionResponse<T>` and catch with
 their message through; anything else is logged server-side and replaced with a
 generic line so DB internals never reach the browser.
 
+In the browser, call actions as `await orError(action(...))` (`src/lib/utils.ts`).
+The call itself fails when the connection drops or after a deploy, and without
+it the screen waits forever.
+
 ### Data fetching
 Pages are **server components** that fetch and pass data down; clients receive
 `initialItems`-style props. Don't fetch on mount in an effect — the lint rule

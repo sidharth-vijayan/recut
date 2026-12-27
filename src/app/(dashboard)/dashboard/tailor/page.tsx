@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { tailorVaultWithAI } from "@/actions/vault";
 import { Button } from "@/components/ui/button";
+import { orError } from "@/lib/utils";
 import { 
   Sparkles, 
   ArrowRight, 
@@ -63,7 +64,7 @@ export default function TailorPage() {
 
     setStep("loading");
 
-    const response = await tailorVaultWithAI(jobDescription);
+    const response = await orError(tailorVaultWithAI(jobDescription));
     if (response.success && response.data) {
       setTailoredData(response.data);
       setStep("review");

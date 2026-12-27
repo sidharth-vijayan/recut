@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Check, Copy, Loader2, MessageSquare, Sparkles, Trash2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { orError } from "@/lib/utils";
 import { JdUrlImport } from "@/components/dashboard/jd-url-import";
 import { toast } from "@/lib/store/toast";
 import {
@@ -25,7 +26,7 @@ export function CoverLetterClient({ letters }: { letters: SavedCoverLetter[] }) 
     e.preventDefault();
     setIsLoading(true);
 
-    const res = await generateCoverLetter(jobTitle, company, jobDescription);
+    const res = await orError(generateCoverLetter(jobTitle, company, jobDescription));
 
     setIsLoading(false);
 
@@ -205,7 +206,7 @@ function LetterView({
   };
 
   const handleDelete = async () => {
-    const res = await deleteCoverLetter(letter.id);
+    const res = await orError(deleteCoverLetter(letter.id));
     if (res.success) {
       onDeleted();
       router.refresh();

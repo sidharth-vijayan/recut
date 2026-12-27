@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Briefcase, X, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { orError } from "@/lib/utils";
 import { ApplicationStatus } from "@/types";
 import { toast } from "@/lib/store/toast";
 import { createApplication, updateApplicationDetails } from "@/actions/application";
@@ -98,7 +99,7 @@ export function AddApplicationModal({
 
     let res;
     if (editData) {
-      res = await updateApplicationDetails(editData.id, {
+      res = await orError(updateApplicationDetails(editData.id, {
         jobTitle: jobTitle.trim(),
         company: company.trim(),
         status,
@@ -107,9 +108,9 @@ export function AddApplicationModal({
         notes: notes.trim() || null,
         resumeName: resumeName.trim() || null,
         ...(resumeOptions && { tailoredResumeId: resumeId || null }),
-      });
+      }));
     } else {
-      res = await createApplication({
+      res = await orError(createApplication({
         jobTitle: jobTitle.trim(),
         company: company.trim(),
         status,
@@ -119,7 +120,7 @@ export function AddApplicationModal({
         jobDescription: prefill?.jobDescription,
         resumeName: resumeName.trim() || undefined,
         ...(resumeId && { tailoredResumeId: resumeId }),
-      });
+      }));
     }
 
     setIsSubmitting(false);

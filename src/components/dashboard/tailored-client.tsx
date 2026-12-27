@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 
 import { Button, buttonVariants } from "@/components/ui/button";
+import { orError } from "@/lib/utils";
 import { toast } from "@/lib/store/toast";
 import {
   deleteTailoredResume,
@@ -67,7 +68,7 @@ function DraftCard({ draft }: { draft: TailoredDraft }) {
 
   const handleDelete = async () => {
     setIsBusy(true);
-    const res = await deleteTailoredResume(draft.id);
+    const res = await orError(deleteTailoredResume(draft.id));
     setIsBusy(false);
 
     if (res.success) {
@@ -80,7 +81,7 @@ function DraftCard({ draft }: { draft: TailoredDraft }) {
 
   const handleToggleShare = async () => {
     setIsBusy(true);
-    const res = await setTailoredResumeShared(draft.id, !shareId);
+    const res = await orError(setTailoredResumeShared(draft.id, !shareId));
     setIsBusy(false);
 
     if (res.success && res.data) {

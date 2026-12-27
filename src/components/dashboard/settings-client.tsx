@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { AlertTriangle, Download, Loader2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { orError } from "@/lib/utils";
 import { toast } from "@/lib/store/toast";
 import {
   deleteAccount,
@@ -52,7 +53,7 @@ export function SettingsClient({ user }: { user: UserProfile }) {
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSaving(true);
-    const res = await updateUserProfile(values);
+    const res = await orError(updateUserProfile(values));
     setIsSaving(false);
 
     if (res.success) {
@@ -65,7 +66,7 @@ export function SettingsClient({ user }: { user: UserProfile }) {
 
   const handleExport = async () => {
     setIsExporting(true);
-    const res = await exportMyData();
+    const res = await orError(exportMyData());
     setIsExporting(false);
 
     if (!res.success || !res.data) {
@@ -86,7 +87,7 @@ export function SettingsClient({ user }: { user: UserProfile }) {
 
   const handleDelete = async () => {
     setIsDeleting(true);
-    const res = await deleteAccount();
+    const res = await orError(deleteAccount());
 
     if (res.success) {
       // Sign out too: the session cookie is still valid for a few moments after

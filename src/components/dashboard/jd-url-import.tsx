@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Link2, Loader2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { orError } from "@/lib/utils";
 import { importJobDescription } from "@/actions/jd-import";
 
 /**
@@ -23,7 +24,7 @@ export function JdUrlImport({ onImport }: { onImport: (text: string) => void }) 
     setIsLoading(true);
     setError(null);
 
-    const res = await importJobDescription(url);
+    const res = await orError(importJobDescription(url));
 
     setIsLoading(false);
 
