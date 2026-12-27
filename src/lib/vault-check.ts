@@ -27,18 +27,27 @@ const wordsOf = (text: string) =>
 const singular = (word: string) => word.replace(/(?<=.{3})s$/u, "");
 
 /**
+ * One tool spelled two ways, such as "Postgres" and "PostgreSQL" or "React" and
+ * "React.js". Not "Java" and "JavaScript", which are two different tools.
+ */
+function alike(a: string, b: string) {
+  const [short, long] = a.length < b.length ? [a, b] : [b, a];
+  return long.startsWith(short) && short.length / long.length >= 0.6;
+}
+
+/**
  * Does the line state a number, or name a tool or company, that the source does
  * not? Names are the words with a capital that does not just open a sentence.
  */
 function addsFacts(line: string, source: string) {
-  const parts = (text: string) => text.split(/[^\p{L}\p{N}+#.]+/u).map((w) => w.replace(/^\.+|\.+$/g, ""));
-  const known = new Set(parts(source).map((w) => singular(w.toLowerCase())));
+  const parts = (text: string) => text.split(/[^\p{L}\p{N}+#.]+/u).map((w) => w.replaceAll(".", ""));
+  const known = parts(source.toLowerCase()).filter(Boolean);
   const names = line
     .split(/(?<=[.!?])\s+/)
     .flatMap((sentence) => parts(sentence.trim()).slice(1))
     .filter((w) => /^\p{Lu}/u.test(w) && w !== "I");
   return (
-    names.some((w) => !known.has(singular(w.toLowerCase()))) ||
+    names.some((w) => !known.some((k) => alike(w.toLowerCase(), k))) ||
     numbersIn(line).some((n) => !numbersIn(source).includes(n))
   );
 }
