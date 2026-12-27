@@ -72,7 +72,7 @@ Analyze the following resume text and return ONLY a JSON object matching this ex
     {
       "originalBullet": string, // a weak bullet point from the resume (verbatim)
       "issue": string, // what's wrong with it
-      "improvedVersion": string // a better rewrite
+      "improvedVersion": string // a stronger rewrite using ONLY facts in originalBullet; never adds a number, tool or result it does not state
     }
   ] // pick the 3-5 weakest bullet points and improve them
 }
@@ -110,16 +110,17 @@ export async function rewriteBulletPoint(
     const prompt = `
 You are an expert resume writer. Rewrite the following resume bullet point in 4 different styles.
 Each rewrite should be a single concise bullet point (1–2 lines max).
+Use ONLY facts in the bullet and its context. Never add a number, tool, architecture, employer, scale or result that is not there.
 
 ${ctx ? `Context about the role/project: ${ctx}` : ""}
 
 Return ONLY a JSON object matching this schema:
 {
   "rewrites": [
-    { "label": "Quantified Impact", "rewrite": string },  // emphasizes metrics, numbers, percentages
-    { "label": "Action-Oriented",   "rewrite": string },  // strong action verbs (Spearheaded, Architected, ...)
+    { "label": "Quantified Impact", "rewrite": string },  // leads with the numbers already in the bullet; if it has none, leads with its stated result and adds no number
+    { "label": "Action-Oriented",   "rewrite": string },  // starts with a strong verb that is still true of the original
     { "label": "Concise & Punchy",  "rewrite": string },  // shorter, tighter version
-    { "label": "Technical Depth",   "rewrite": string }   // highlights technical details, tools, technologies
+    { "label": "Technical Depth",   "rewrite": string }   // leads with the tools and techniques already named; adds none
   ]
 }
 

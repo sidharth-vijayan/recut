@@ -31,8 +31,7 @@ Keep the experience, not the document.
 You fill a **Vault** once — every role, project and skill, with all the bullet
 points, including the ones that would never fit on a one-page resume. Then for
 each job you paste the description, and Recut selects the relevant
-subset, rewrites each bullet around that posting's language, and gives you a
-document to send.
+subset, rewords each bullet for that job, and gives you a document to send.
 
 ```
    Vault (write once)          Job description          Tailored resume
@@ -40,7 +39,7 @@ document to send.
   │ 4 roles          │        │              │        │ 2 roles        │
   │ 6 projects       │───────▶│  relevance   │───────▶│ 1 project      │
   │ 40 bullets       │        │  + rewrite   │        │ 9 bullets,     │
-  │ 30 skills        │        │              │        │ ATS-keyworded  │
+  │ 30 skills        │        │              │        │ reworded       │
   └──────────────────┘        └──────────────┘        └────────────────┘
                                                        PDF · DOCX · link
 ```
@@ -56,7 +55,7 @@ actual experience rather than generic advice.
 | | |
 |---|---|
 | **The Vault** | Your experience bank — roles, projects and skills, stored once. |
-| **Instant Tailor** | Picks the relevant Vault items for a posting and rewrites the bullets around its keywords. Every draft is saved, with a side-by-side view of what changed. |
+| **Instant Tailor** | Picks the relevant Vault items for a posting and rewords the bullets for it. Every draft is saved, with a side-by-side view of what changed. |
 | **Job match analysis** | ATS-style match score, matching vs missing skills, and specific fixes. |
 | **AI Improver** | Scores a resume, flags weak bullets by severity, and rewrites any bullet in four styles. |
 | **Interview Prep** | Generates the questions this posting would actually ask *you*, grades your answers, and rewrites them. |

@@ -26,7 +26,7 @@ const steps = [
     step: "02",
     name: "Paste a job description",
     description:
-      "Recut reads the posting, picks the most relevant items from your Vault, and rewrites each bullet around the keywords that role actually asks for.",
+      "Recut reads the posting, picks the most relevant items from your Vault, and rewords each bullet for that role.",
     icon: Sparkles,
   },
   {

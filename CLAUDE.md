@@ -145,3 +145,7 @@ Deliberate scope cuts, not broken code. Add when the pain is real, not before.
   "Jan 2022 - Present") onto real resumes. Replaced by
   `src/lib/resume-document.ts`, which omits fields it doesn't have. Never
   reintroduce placeholder employment data into an export.
+- The writing prompts used to ask for "quantified impact" and "target job
+  keywords", and the model invented a number, tool or result in almost every
+  bullet (found 27 Dec 2026). They now allow only facts from the bullet being
+  rewritten. Never ask a writing prompt for something the Vault may not have.

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { getVaultItems, saveVaultItem, deleteVaultItem } from "@/actions/vault";
 import { Button } from "@/components/ui/button";
-import { Database, Plus, Trash2, Edit3, Check, Loader2, Sparkles, FolderHeart } from "lucide-react";
+import { Database, Plus, Trash2, Edit3, Check, Loader2, FolderHeart } from "lucide-react";
 import { toast } from "@/lib/store/toast";
 
 type VaultItemType = "experience" | "project" | "skill" | "education";
@@ -15,7 +15,7 @@ const TYPE_COPY: Record<VaultItemType, {
 }> = {
   experience: {
     tab: "Work Experiences", plural: "Experiences",
-    titleLabel: "Job Title & Company", titlePlaceholder: "e.g. Full Stack Developer at Google",
+    titleLabel: "Job Title, Company & Years", titlePlaceholder: "e.g. Full Stack Developer at Google (2023–2025)",
     bulletsLabel: "Bullet Achievements", bulletLabel: "Bullet point",
     bulletPlaceholder: "e.g. Achieved 25% query latency drop by implementing Redis caching layers.",
   },
@@ -38,13 +38,6 @@ const TYPE_COPY: Record<VaultItemType, {
     bulletPlaceholder: "e.g. CGPA: 8.6 / 10",
   },
 };
-
-interface VaultItemData {
-  id?: string;
-  type: VaultItemType;
-  title: string;
-  bulletPoints: string[];
-}
 
 interface VaultItem {
   id: string;
@@ -154,62 +147,6 @@ export function VaultClient({ initialItems }: { initialItems: VaultItem[] }) {
     }
   };
 
-  // Prefill dynamic SaaS demo experiences
-  const loadDemoData = async () => {
-    setSaving(true);
-    try {
-      const demoItems: VaultItemData[] = [
-        {
-          type: "experience",
-          title: "Senior Full Stack Engineer at TechCorp Solutions",
-          bulletPoints: [
-            "Led a team of 4 engineers to rebuild a legacy analytics dashboard in React & TypeScript, resulting in a 40% reduction in page load time and a 25% increase in user engagement.",
-            "Architected and built a high-throughput GraphQL API gateway using Node.js and Express, consolidating 15+ microservices and serving 5M+ daily requests.",
-            "Spearheaded database optimization strategies for PostgreSQL, reducing slow query execution by 35% through proper indexing and caching.",
-            "Developed responsive user interfaces using React, Redux, and TailwindCSS for a highly secure B2B SaaS platform."
-          ]
-        },
-        {
-          type: "experience",
-          title: "Full Stack Developer at InnovateLabs",
-          bulletPoints: [
-            "Designed and built scalable backend REST APIs using Node.js and Express, supporting over 100k monthly active users.",
-            "Maintained CI/CD pipelines and automated deployments to AWS EC2 instances, reducing release cycles by 20%.",
-            "Conducted regular code reviews and introduced unit testing guidelines, boosting overall code coverage to 80%."
-          ]
-        },
-        {
-          type: "project",
-          title: "E-Commerce Microservices Infrastructure",
-          bulletPoints: [
-            "Architected a scalable microservices structure utilizing Docker containerization which enhanced overall service reliability to 99.95%.",
-            "Implemented an API gateway caching layer with Redis, cutting database request latencies by 60%."
-          ]
-        },
-        {
-          type: "skill",
-          title: "Languages & Core",
-          bulletPoints: ["TypeScript", "JavaScript (ES6+)", "PostgreSQL", "SQL", "HTML5", "CSS3"]
-        },
-        {
-          type: "skill",
-          title: "Frameworks & Dev",
-          bulletPoints: ["React.js", "Node.js", "Express.js", "TailwindCSS", "Docker", "AWS (S3/EC2/ECR)"]
-        }
-      ];
-
-      for (const demo of demoItems) {
-        await saveVaultItem(undefined, demo.type, demo.title, demo.bulletPoints);
-      }
-
-      toast("Demo Vault Loaded!", { description: "Loaded 5 realistic experiences, projects, and skills.", type: "success" });
-      fetchItems();
-    } catch (err) {
-      toast("Error", { description: "Failed to load demo data.", type: "error" });
-    }
-    setSaving(false);
-  };
-
   const filteredItems = items.filter((item) => item.type === activeTab);
 
   return (
@@ -227,12 +164,6 @@ export function VaultClient({ initialItems }: { initialItems: VaultItem[] }) {
         </div>
 
         <div className="flex items-center gap-3 shrink-0">
-          {items.length === 0 && (
-            <Button variant="outline" onClick={loadDemoData} disabled={saving} className="border-dashed flex items-center gap-1.5 h-11 px-4 text-sm font-semibold">
-              <Sparkles className="h-4 w-4 text-primary animate-pulse" />
-              Load B2B Demo Vault
-            </Button>
-          )}
           <Button onClick={() => openCreateForm(activeTab)} className="h-11 px-5 text-sm font-bold flex items-center gap-1.5">
             <Plus className="h-4 w-4" />
             Add to {TYPE_COPY[activeTab].plural}
@@ -264,14 +195,11 @@ export function VaultClient({ initialItems }: { initialItems: VaultItem[] }) {
           {filteredItems.length === 0 ? (
             <div className="rounded-xl border border-dashed p-16 text-center bg-card">
               <FolderHeart className="h-12 w-12 text-muted-foreground mx-auto mb-4 opacity-70" />
-              <h3 className="text-lg font-bold text-foreground">Your Vault is empty!</h3>
+              <h3 className="text-lg font-bold text-foreground">Nothing in {TYPE_COPY[activeTab].plural} yet</h3>
               <p className="text-muted-foreground mt-2 max-w-sm mx-auto text-sm">
-                Add your historic credentials, or click &ldquo;Load B2B Demo Vault&rdquo; to prefill realistic B2B SaaS developer details.
+                Add your own. Every tailored resume is built from what is here.
               </p>
               <div className="mt-6 flex justify-center gap-3">
-                <Button size="sm" variant="outline" onClick={loadDemoData} disabled={saving}>
-                  Load B2B Demo Vault
-                </Button>
                 <Button size="sm" onClick={() => openCreateForm(activeTab)}>
                   Add New Item
                 </Button>

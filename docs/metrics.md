@@ -72,7 +72,7 @@ The order was swapped because of the run above: Groq first, Gemini as backup.
 
 ## Repo facts (27 Dec 2026)
 
-141 commits since May 2026 · ~13.6k lines of TypeScript · 58 tests (incl. a
+142 commits since May 2026 · ~13.6k lines of TypeScript · 68 tests (incl. a
 cross-account isolation suite covering 13 write paths) · CI gate: lint,
 typecheck, test, build · 40 server actions.
 
@@ -88,5 +88,5 @@ typecheck, test, build · 40 server actions.
   tests that fail against the old logic.
 - Caught a silent production outage (both LLM models retired upstream) with
   that harness, and added a scheduled CI probe that alerts on model retirement.
-- Shipped with **58 automated tests**, including a cross-account isolation
+- Shipped with **68 automated tests**, including a cross-account isolation
   suite, behind a lint/typecheck/test/build CI gate.

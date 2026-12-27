@@ -189,10 +189,62 @@ export async function buildResumeDocx(
 const PAGE = { width: 210, height: 297, margin: 16 }; // A4, millimetres
 const CONTENT_WIDTH = PAGE.width - PAGE.margin * 2;
 
+/** Everything except the Windows-1252 characters the built-in PDF font has. */
+const OUTSIDE_PDF_FONT =
+  /[^\n\x20-\x7e\xa1-\xff\u0152\u0153\u0160\u0161\u0178\u017d\u017e\u0192\u02c6\u02dc\u2013\u2014\u2018-\u201a\u201c-\u201e\u2020-\u2022\u2026\u2030\u2039\u203a\u20ac\u2122]/gu;
+
+const PDF_SWAPS: Record<string, string> = {
+  "\u2010": "-", // hyphen
+  "\u2011": "-", // non-breaking hyphen
+  "\u2212": "-", // minus
+  "₹": "Rs.",
+  "→": "->",
+  "≥": ">=",
+  "≤": "<=",
+  "≈": "~",
+  "★": "*",
+  "ⁿ": "^n",
+  // Letters Unicode cannot split into a plain letter and an accent.
+  "Ł": "L",
+  "ł": "l",
+  "Đ": "D",
+  "đ": "d",
+  "ı": "i",
+};
+
+/**
+ * One character the PDF font lacks makes jsPDF write that whole line as two-byte
+ * text, which prints spread out and copies as garbage. So nothing outside the
+ * font may reach it: swap it, or drop a letter's accent, or print a visible "?".
+ *
+ * ponytail: other scripts and emoji become "?". Embed a Unicode font if someone
+ * needs them; the Word file already keeps every character.
+ */
+function pdfSafe(text: string): string {
+  return text
+    .normalize("NFC")
+    .replace(/\p{Cf}|\ufe0f/gu, "") // zero-width characters, soft hyphens
+    .replace(/[^\S\n]/g, " ") // every kind of space, no-break ones included
+    // Bullet marks pasted from an old resume. The PDF draws its own for the first
+    // line; later lines of the same box still need one. "★★★" is a rating, not a mark.
+    .replace(/^[\p{Co}·•‣⁃∙\u25a0-\u27bf](?!★)\s*/gmu, (_mark, at) => (at ? "• " : ""))
+    .replace(OUTSIDE_PDF_FONT, (c) => {
+      // Letters only: 10⁶ would otherwise turn into 106.
+      const plain = /\p{L}/u.test(c) ? c.normalize("NFKD").replace(OUTSIDE_PDF_FONT, "") : "";
+      return PDF_SWAPS[c] ?? (plain || "?");
+    });
+}
+
 export function buildResumePdf(
-  data: TailoredResumeData,
-  contact: ResumeContact
+  rawData: TailoredResumeData,
+  rawContact: ResumeContact
 ): Buffer {
+  // Everything the PDF prints comes from these two objects.
+  const [data, contact]: [TailoredResumeData, ResumeContact] = JSON.parse(
+    JSON.stringify([rawData, rawContact]),
+    (_key, value) => (typeof value === "string" ? pdfSafe(value) : value)
+  );
+
   const doc = new jsPDF({ unit: "mm", format: "a4" });
   let y = PAGE.margin;
 
@@ -206,8 +258,9 @@ export function buildResumePdf(
 
   // Header
   doc.setFont("helvetica", "bold").setFontSize(18);
-  doc.text(contact.name.toUpperCase(), PAGE.width / 2, y, { align: "center" });
-  y += 6;
+  const nameLines = doc.splitTextToSize(contact.name.toUpperCase(), CONTENT_WIDTH);
+  doc.text(nameLines, PAGE.width / 2, y, { align: "center" });
+  y += 6 + (nameLines.length - 1) * 7.3;
 
   doc.setFont("helvetica", "normal").setFontSize(9);
   const contactLines = doc.splitTextToSize(contactLine(contact), CONTENT_WIDTH);
@@ -215,7 +268,7 @@ export function buildResumePdf(
   y += contactLines.length * 4 + 3;
 
   const heading = (title: string) => {
-    ensureSpace(12);
+    ensureSpace(19); // itself plus the title under it, so it never ends a page alone
     y += 3;
     doc.setFont("helvetica", "bold").setFontSize(11);
     doc.text(title.toUpperCase(), PAGE.margin, y);
@@ -229,10 +282,11 @@ export function buildResumePdf(
     heading(section.heading);
 
     for (const entry of section.entries) {
-      ensureSpace(10);
       doc.setFont("helvetica", "bold").setFontSize(10);
-      doc.text(entry.title, PAGE.margin, y);
-      y += 4.5;
+      const titleLines = doc.splitTextToSize(entry.title, CONTENT_WIDTH);
+      ensureSpace(titleLines.length * 4.5 + 5.5);
+      doc.text(titleLines, PAGE.margin, y);
+      y += titleLines.length * 4.5;
 
       doc.setFont("helvetica", "normal").setFontSize(9.5);
       for (const bullet of entry.bullets) {
@@ -290,6 +344,8 @@ export function resumeFileStem(
     .map((part) => part?.trim())
     .filter(Boolean)
     .join("-")
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "") // José becomes Jose, not Jos-
     .replace(/[^a-zA-Z0-9-]+/g, "-")
     .replace(/-+/g, "-")
     .replace(/^-|-$/g, "")

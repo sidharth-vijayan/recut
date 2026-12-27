@@ -20,7 +20,7 @@ const FIELDS = [
     key: "name",
     label: "Full name",
     placeholder: "e.g. Sidharth Vijayan",
-    hint: "Printed at the top of exported resumes.",
+    hint: "Printed at the top of exported resumes, and signs your cover letters.",
   },
   { key: "phone", label: "Phone", placeholder: "e.g. +91 98765 43210" },
   { key: "location", label: "Location", placeholder: "e.g. Bengaluru, India" },

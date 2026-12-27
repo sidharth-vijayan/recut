@@ -115,7 +115,7 @@ Requirements:
           AI Instant Tailor ⚡
         </h1>
         <p className="text-muted-foreground mt-2 text-base max-w-2xl">
-          Paste any job description. Our AI will rank your experience database, select the absolute best accomplishments, and optimize their wording to match the role keywords perfectly.
+          Paste any job description. Our AI will rank your experience database, select the absolute best accomplishments, and reword them for the role.
         </p>
       </div>
 
@@ -172,7 +172,7 @@ Requirements:
               </li>
               <li className="flex gap-3 text-sm text-muted-foreground">
                 <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary/10 text-primary text-xs font-bold shrink-0">3</span>
-                <span>It rewrites each bullet with stronger verbs and the wording the posting actually uses, so a keyword search over your resume finds the same terms the posting asks for.</span>
+                <span>It tightens each bullet, and uses the posting&apos;s wording where your bullet already says the same thing. It is told not to add anything you didn&apos;t write.</span>
               </li>
             </ul>
 
@@ -237,7 +237,7 @@ Requirements:
           <div className="bg-amber-500/5 border border-amber-500/10 rounded-lg p-4 flex gap-3 text-sm text-amber-600 dark:text-amber-400">
             <AlertCircle className="h-5 w-5 shrink-0 mt-0.5" />
             <p className="leading-relaxed">
-              Verify your achievements. While the AI highlights relevant experiences, always double check dates, locations, and details before submitting to hiring teams.
+              Compare each bullet with the original beside it. The AI is told not to add anything, but it can still overstate a result or invent a detail.
             </p>
           </div>
 

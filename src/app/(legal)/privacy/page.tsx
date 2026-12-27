@@ -65,8 +65,9 @@ export default function PrivacyPage() {
               website links
             </td>
             <td>
-              Printed in the header of resumes you export. Every one of these is
-              optional; blank fields are left off the document.
+              Printed in the header of resumes you export; your name also signs
+              your cover letters. Every one of these is optional; blank fields
+              are left off the document.
             </td>
           </tr>
           <tr>
@@ -136,10 +137,11 @@ export default function PrivacyPage() {
       <p>
         Your text leaves our infrastructure when this happens, and what those
         providers do with it is governed by their own terms, not ours. Neither
-        provider is given your email address or account identity — only the text
-        needed for that one request. If you are not comfortable with a resume
-        being processed this way, do not upload it: the application tracker,
-        Vault and export features work without ever calling an AI model.
+        provider is told which account a request comes from, but your resume is
+        sent as written, including any name, email address or phone number on
+        it. If you are not comfortable with a resume being processed this way,
+        do not upload it: the application tracker, Vault and export features
+        work without ever calling an AI model.
       </p>
 
       <h2 id="basis">Why we are allowed to process it</h2>

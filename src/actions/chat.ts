@@ -23,12 +23,10 @@ const historyInput = z
   .array(
     z.object({
       role: z.enum(["user", "assistant"]),
-      content: z.string().max(8000),
+      // Cut, not refused: one long paste would fail the next eight questions too.
+      content: z.string().transform((s) => s.slice(0, 8000)),
     })
   )
-  // Only the recent turns are sent; the whole transcript would grow the prompt
-  // without bound and is mostly irrelevant by then.
-  .max(20)
   .default([]);
 
 /**
@@ -45,7 +43,10 @@ export async function askCareerQuestion(
   try {
     const userId = await requireWritableUserId();
     const q = questionInput.parse(question);
-    const priorTurns = historyInput.parse(history).slice(-8);
+    // Only the recent turns are sent; the whole transcript would grow the prompt
+    // without bound and is mostly irrelevant by then. Cut before validating: a
+    // length limit on the full history failed every chat at its 12th question.
+    const priorTurns = historyInput.parse(history.slice(-8));
 
     const [resume, vaultItems] = await Promise.all([
       prisma.resume.findFirst({

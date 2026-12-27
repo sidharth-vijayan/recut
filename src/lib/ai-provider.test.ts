@@ -105,6 +105,17 @@ describe("generateAIObject", () => {
 describe("Groq responses", () => {
   const prose = () => generateAIContent({ prompt: "p", jsonMode: false });
 
+  it("removes **bold** marks from prose but leaves code alone", async () => {
+    groq.mockResolvedValueOnce(groqSays("* **Gap:** know **kwargs, x**2 and **Go**"));
+    expect((await prose()).text).toBe("* Gap: know **kwargs, x**2 and Go");
+  });
+
+  it("never shows a provider's raw error to the reader", async () => {
+    groq.mockResolvedValue(new Response("rate limited", { status: 429 }));
+    gemini.mockRejectedValue(new Error('{"error":{"code":429,"status":"RESOURCE_EXHAUSTED"}}'));
+    await expect(prose()).rejects.toThrow(/^The AI is unavailable right now/);
+  });
+
   it("asks for JSON on object calls and never on prose calls", async () => {
     groq.mockImplementation(async () => groqSays('{"score": 1}'));
     await run();

@@ -36,10 +36,18 @@ export async function generateCoverLetter(
     const employer = shortTextInput.parse(company);
     const jd = jobDescriptionInput.parse(jobDescription);
 
-    const vaultItems = await prisma.vaultItem.findMany({
-      where: { userId },
-      orderBy: { createdAt: "desc" },
-    });
+    const [vaultItems, profile] = await Promise.all([
+      prisma.vaultItem.findMany({ where: { userId }, orderBy: { createdAt: "desc" } }),
+      prisma.user.findUnique({ where: { id: userId }, select: { name: true } }),
+    ]);
+
+    // With nothing to draw on, the model invents a career. Refuse before charging.
+    if (vaultItems.length === 0) {
+      return {
+        success: false,
+        error: "Your Vault is empty. Add your experience and skills there first.",
+      };
+    }
 
     const vaultContext = vaultItems
       .map((item) => {
@@ -62,12 +70,15 @@ export async function generateCoverLetter(
     ${jd.substring(0, 5000)}
 
     --- CANDIDATE'S EXPERIENCE (THE VAULT) ---
-    ${vaultContext ? vaultContext.substring(0, 8000) : "The candidate has not provided detailed experience yet, but highlight their enthusiasm to learn and grow."}
+    ${vaultContext.substring(0, 8000)}
 
     INSTRUCTIONS:
     - Return ONLY the cover letter text. No JSON, no markdown fences, no pleasantries like "Here is the letter".
-    - Do not use placeholders like "[Your Name]". Write the letter as if ready to send (leave name as a generic sign-off if unknown).
-    - Keep it under 400 words. Focus on how the candidate's specific Vault experience perfectly matches the Job Description.
+    - Begin at the greeting (no address, date or contact block), write two or three short paragraphs, and end with one sentence thanking the reader. No "Sincerely" and no name: those are added later. No placeholders in square brackets.
+    - Keep it between 120 and 220 words. If the Vault has little that fits, write a shorter letter instead of padding it.
+    - Pick the two or three Vault facts that matter most for this job and state them plainly, as the Vault states them. Do not describe how the work was done, what it involved, what it taught or what it proves unless the Vault says so.
+    - Do not sum the facts up afterwards. Leave out sentences like "these experiences gave me ...", "proven ability to ..." or "strong foundation in ...": they claim things the Vault does not say.
+    - Never claim a skill, tool, practice (testing, code review, security, API design), industry, number, degree or length of experience the Vault does not mention. For something the job asks for that is missing, say in one sentence that the candidate wants to learn it ("learn", never "deepen" or "expand").
     - Be persuasive, confident, and professional.
     `;
 
@@ -75,13 +86,20 @@ export async function generateCoverLetter(
     await consumeAiCredit(userId);
     const result = await generateAIContent({ prompt, jsonMode: false });
 
+    // Signed here rather than by the model, which signs "[Your Name]" and must
+    // not be given the real one: /privacy says providers never get an identity.
+    const body = result.text
+      .trim()
+      .replace(/\n+(?:yours |best |kind |warm )?(?:sincerely|regards|faithfully)\b[\s\S]{0,80}$/i, "");
+    const content = `${body}\n\nSincerely,\n${profile?.name?.trim() ?? ""}`.trim();
+
     const saved = await prisma.coverLetter.create({
       data: {
         userId,
         jobTitle: title,
         company: employer,
         jobDescription: jd,
-        content: result.text.trim(),
+        content,
       },
     });
 

@@ -113,6 +113,9 @@ export async function deleteVaultItem(id: string): Promise<ActionResponse<void>>
   }
 }
 
+/** Openings that say the work was shared. */
+const SHARED_CREDIT = /^\W*(helped|assisted|contributed|supported)\b/i;
+
 // ⚡ AI Tailoring Engine
 export async function tailorVaultWithAI(
   jobDescription: string
@@ -155,11 +158,12 @@ export async function tailorVaultWithAI(
     1. Read the target Job Description to identify core keywords, required skills, and key responsibilities.
     2. Review the Candidate's Vault of past experiences, projects, and skills.
     3. SELECT the most relevant items (usually 2-3 work experiences and 1-2 projects, plus matching technical skills) that align best with the role.
-    4. OPTIMIZE and rewrite the selected bullet points:
-       - Incorporate target job keywords naturally.
+    4. REWRITE each selected bullet to be tighter and clearer, using ONLY facts stated in that same bullet:
+       - Reword every one. Put its most relevant fact first and cut filler, but keep every number and technology it names.
+       - Use the job's wording only for something the bullet already says. If the job asks for something the bullet does not show, leave it out.
        - Use strong action verbs (e.g., 'Architected', 'Spearheaded', 'Optimized').
-       - Quantify impact where possible.
-       - Do NOT make up new facts or fabricate companies, roles, or metrics. Stay grounded in the original details.
+       - Never add or swap a number, tool, industry, standard, scale, purpose or result, and never mention the employer or what the job needs. The candidate has to defend every line in an interview.
+       - Stop where the original stops: do not tack on "ensuring ...", "improving ..." or any other benefit the bullet does not state. A short, plain bullet is fine.
     5. Return ONLY a JSON object matching this exact schema:
     {
       "jobTitle": string, // extracted job title
@@ -170,7 +174,7 @@ export async function tailorVaultWithAI(
           "vaultItemId": string, // matching VaultItem ID
           "title": string, // experience title
           "originalBullets": string[], // original bullet points selected
-          "tailoredBullets": string[] // optimized, tailored bullet points matching the JD
+          "tailoredBullets": string[] // each originalBullet reworded, same order, same facts
         }
       ],
       "projects": [ /* same shape as experiences */ ],
@@ -195,6 +199,15 @@ export async function tailorVaultWithAI(
       userId,
       label: "tailor",
     });
+    // The model turns "Helped maintain X" into "Maintained X" whatever the prompt
+    // says, which claims the whole job. Keep the candidate's own line there.
+    for (const { originalBullets, tailoredBullets } of [...aiData.experiences, ...aiData.projects]) {
+      // Uneven lists cannot be paired up; replacing by position would lose a bullet.
+      if (originalBullets.length !== tailoredBullets.length) continue;
+      originalBullets.forEach((line, i) => {
+        if (SHARED_CREDIT.test(line) && !SHARED_CREDIT.test(tailoredBullets[i])) tailoredBullets[i] = line;
+      });
+    }
     const data: TailoredResumeData = { ...aiData, education };
 
     // 3. Save the tailored draft to the database

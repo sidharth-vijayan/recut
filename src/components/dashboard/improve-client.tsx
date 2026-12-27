@@ -654,7 +654,7 @@ function BulletRewriterSection({
           Bullet Point Rewriter
         </h3>
         <p className="text-muted-foreground text-sm mt-1">
-          Paste any bullet point and get 4 AI-generated alternatives in different styles.
+          Paste any bullet point and get 4 AI-generated alternatives in different styles. Check that each one says only what you did.
         </p>
       </div>
 

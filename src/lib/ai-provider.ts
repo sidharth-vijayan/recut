@@ -160,7 +160,7 @@ export function isAIConfigured(): boolean {
 // ---------------------------------------------------------------------------
 
 /**
- * Generate raw text with automatic Groq → Gemini failover.
+ * Generate plain text with automatic Groq → Gemini failover.
  * Prefer `generateAIObject` when you expect structured output.
  *
  * @throws AIError if every configured provider fails.
@@ -175,25 +175,24 @@ export async function generateAIContent(
     );
   }
 
-  let lastError: unknown;
-
   for (const name of providers) {
     try {
       const text = await PROVIDERS[name].run(opts);
-      return { text, provider: name };
+      // Shown and copied as plain text, and models write **bold** even when told
+      // not to. Code such as **kwargs or x**2 is left alone.
+      return {
+        text: text.replace(/\B\*\*([^\s*][^*\n]*)\*\*\B/g, "$1"),
+        provider: name,
+      };
     } catch (error) {
-      lastError = error;
       console.warn(
         `[ai] ${name} failed: ${(error as Error)?.message ?? error}`
       );
     }
   }
 
-  throw new AIError(
-    `All AI providers failed (${providers.join(", ")}). Last error: ${
-      (lastError as Error)?.message ?? lastError
-    }`
-  );
+  // The reason is logged above; a provider's raw error is no use to the reader.
+  throw new AIError("The AI is unavailable right now. Please try again later.");
 }
 
 interface GenerateObjectOptions<T> {
