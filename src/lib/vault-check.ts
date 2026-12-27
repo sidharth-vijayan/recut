@@ -15,6 +15,15 @@ export type VaultRow = { id: string; type: string; title: string; bulletPoints: 
 
 export const bulletsOf = (raw: unknown) => (Array.isArray(raw) ? (raw as string[]) : []);
 
+/** A Vault line that is a labelled link, "GitHub: https://...". Printed beside the title. */
+export function linkIn(line: string) {
+  const [, text, url] = line.trim().match(/^([\w ]{1,20}):\s*(https?:\/\/\S+)$/i) ?? [];
+  return url ? { text, url } : null;
+}
+
+/** Lines the layout has its own place for. There is nothing in them to reword. */
+const isFixed = (line: string) => isToolList(line.trim()) || linkIn(line) !== null;
+
 /** Lowercase words without punctuation: "Node.js, C++" → nodejs, c++. */
 const wordsOf = (text: string) =>
   text
@@ -170,7 +179,8 @@ export function fromVault(entries: DraftEntry[], type: string, items: VaultRow[]
       items.find((i) => same(i.title, entry.title));
     if (item?.type !== type) continue;
 
-    const bullets = bulletsOf(item.bulletPoints);
+    const all = bulletsOf(item.bulletPoints);
+    const bullets = all.filter((line) => !isFixed(line));
     const out = kept.get(item.id) ?? {
       vaultItemId: item.id,
       title: item.title,
@@ -183,6 +193,7 @@ export function fromVault(entries: DraftEntry[], type: string, items: VaultRow[]
     const paired = entry.originalBullets.length === entry.tailoredBullets.length;
 
     entry.tailoredBullets.forEach((line, i) => {
+      if (isFixed(line)) return;
       const own = originalOf(paired ? entry.originalBullets[i] : line, bullets);
       const source = [item.title, ...(own ? [own] : bullets)].join(" ");
       // Where it claims more than the Vault does, print the candidate's own line,
@@ -205,6 +216,13 @@ export function fromVault(entries: DraftEntry[], type: string, items: VaultRow[]
       out.originalBullets.push(...bullets);
       out.tailoredBullets.push(...bullets);
     }
+  }
+  // Links and the tools line are printed as the Vault has them, picked or not.
+  for (const out of kept.values()) {
+    const item = items.find((i) => i.id === out.vaultItemId);
+    const fixed = bulletsOf(item?.bulletPoints).filter(isFixed);
+    out.originalBullets.push(...fixed);
+    out.tailoredBullets.push(...fixed);
   }
   return [...kept.values()];
 }
@@ -255,7 +273,7 @@ export function skillsInVault(skills: TailoredResumeData["skills"], items: Vault
 }
 
 /** "Technologies: Python, Pandas, Flask" says what was used, not what was done. */
-function isToolList(line: string) {
+export function isToolList(line: string) {
   const [label, ...rest] = line.split(":");
   const names = rest.join(":").split(",");
   return (
@@ -277,7 +295,7 @@ export function letterSources(items: VaultRow[]) {
         .filter(({ text }) => /\p{L}/u.test(text))
     );
   return {
-    lines: work.filter((l) => !isToolList(l.text)),
+    lines: work.filter((l) => !isFixed(l.text)),
     names: [
       ...items.filter((item) => item.type === "skill").flatMap((item) => bulletsOf(item.bulletPoints)),
       ...work.filter((l) => isToolList(l.text)).map((l) => l.text.replace(/^[^:]*:\s*/, "")),

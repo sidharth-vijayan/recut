@@ -24,7 +24,7 @@ const TYPE_COPY: Record<VaultItemType, {
     tab: "Projects", plural: "Projects",
     titleLabel: "Project Name", titlePlaceholder: "e.g. Personal Portfolio Website",
     bulletsLabel: "Bullet Achievements", bulletLabel: "Bullet point",
-    bulletPlaceholder: "e.g. Achieved 25% query latency drop by implementing Redis caching layers.",
+    bulletPlaceholder: "e.g. Built a booking app in React. Or a link for the title: GitHub: https://github.com/you/app",
   },
   skill: {
     tab: "Tech Skills", plural: "Skills",

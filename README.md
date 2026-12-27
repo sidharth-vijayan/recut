@@ -265,7 +265,7 @@ affects zero rows instead of leaking one.
 Working and deployed. Not yet built:
 
 - [ ] Email notifications for follow-up reminders (needs a transactional email provider)
-- [ ] Multiple resume templates — one ATS-safe layout today
+- [ ] Multiple resume templates — one today, in the style of Jake's resume
 - [ ] Persisted chat history — conversations are per-session
 - [ ] Pagination — drafts and letters show the latest 50, interview sessions the latest 25
 - [ ] Password reset — for now, the login page says who to write to

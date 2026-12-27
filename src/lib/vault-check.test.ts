@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { letterSources, sentencesFromVault } from "./vault-check";
+import { fromVault, letterSources, sentencesFromVault } from "./vault-check";
 
 describe("a cover letter sentence", () => {
   const item = { id: "a", type: "experience", title: "Intern, Acme (2025)", bulletPoints: [] };
@@ -95,4 +95,19 @@ describe("what a cover letter can draw on", () => {
     expect(lines.map((l) => l.text)).toEqual(["Built the API", "Fixed 40 bugs", bulletPoints[2], bulletPoints[3]]);
     expect(names).toEqual(["Go, Redis, Docker"]);
   });
+});
+
+it("keeps links and the tools line as the Vault has them, picked or not, and out of letters", () => {
+  const link = "GitHub: https://github.com/a/b";
+  const tools = "Technologies: Python, SQL, React";
+  const item = { id: "p1", type: "project", title: "App", bulletPoints: ["Built a booking app", link, tools] };
+  const line = (text: string) => ({ vaultItemId: "p1", title: "App", originalBullets: [text], tailoredBullets: [text] });
+  const reworded = { ...line(tools), tailoredBullets: ["Technologies: Python, SQL, Go"] };
+
+  expect(fromVault([line("Built a booking app"), reworded], "project", [item])[0].tailoredBullets).toEqual([
+    "Built a booking app",
+    link,
+    tools,
+  ]);
+  expect(letterSources([item]).lines.map((l) => l.text)).toEqual(["Built a booking app"]);
 });

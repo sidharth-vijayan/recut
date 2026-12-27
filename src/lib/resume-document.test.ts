@@ -2,7 +2,7 @@ import JSZip from "jszip";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
-const { buildResumeDocx, buildResumePdf, resumeFileStem } = await import("./resume-document");
+const { buildResumeDocx, buildResumePdf, entryFrom, resumeFileStem } = await import("./resume-document");
 
 const resume = (bullet: string, degree = "B.Tech", skills: { category: string; items: string[] }[] = []) => ({
   jobTitle: "", company: "", justification: "", projects: [], skills,
@@ -35,8 +35,11 @@ describe("buildResumePdf", () => {
     const out = pdf("x", degree, name);
     expect(out).not.toContain(`(${degree}) Tj`);
     expect(out).toContain("2023 to 2027) Tj");
-    expect(out).not.toContain(`(${name.toUpperCase()}) Tj`);
-    expect(out).toContain("LAKSHMINARAYANA) Tj");
+    // Shrunk to one line: it starts inside the left margin (36 pt) and is all there.
+    const drawn = [...out.matchAll(/([\d.]+) [\d.]+ Td\n\(([A-Z ]+)\) Tj/g)];
+    const parts = drawn.slice(0, name.split(" ").length * 2);
+    expect(Number(parts[0][1])).toBeGreaterThanOrEqual(35.9);
+    expect(parts.map((p) => p[2]).join("")).toBe(name.toUpperCase());
   });
 
   it("starts the skills under a heading too long to sit beside them", () => {
@@ -46,6 +49,41 @@ describe("buildResumePdf", () => {
       email: "asha@example.com",
     }).toString("latin1");
     expect(out).toContain("(Python, Docker) Tj");
+  });
+});
+
+it("shrinks a full resume to one page, and spreads a longer one over two", () => {
+  const pages = (lines: number) => {
+    const data = resume("x");
+    data.experiences[0].tailoredBullets = Array.from({ length: lines }, (_, i) => `Shipped feature ${i}`);
+    return buildResumePdf(data, { name: "Asha Rao", email: "a@example.com" }).toString("latin1").match(/\/Type \/Page\b/g)!.length;
+  };
+  expect([pages(10), pages(62), pages(90)]).toEqual([1, 1, 2]);
+});
+
+describe("entryFrom", () => {
+  const place = (type: "job" | "project" | "school", title: string) => {
+    const { title: main, beside, under, dates } = entryFrom(type, title, []);
+    return [main, beside, under, dates];
+  };
+
+  it("puts each part of a Vault title in its place", () => {
+    expect(place("job", "Lead at Synapse AI Club, MIT WPU (Aug 2024 - Present)")).toEqual(["Lead", "", "Synapse AI Club, MIT WPU", "Aug 2024 - Present"]);
+    expect(place("job", "Intern, Acme")).toEqual(["Intern", "", "Acme", ""]);
+    expect(place("project", "Lost at Sea (beta)")).toEqual(["Lost at Sea (beta)", "", "", ""]);
+    expect(place("school", "B.Tech, CSE (AI & DS), MIT World Peace University (2023 - 2027)")).toEqual(["MIT World Peace University", "", "B.Tech, CSE (AI & DS)", "2023 - 2027"]);
+    expect(place("school", "Secondary School Certificate, Leaders Private School, Ajman")).toEqual(["Leaders Private School", "Ajman", "Secondary School Certificate", ""]);
+    expect(place("school", "B.Tech in Computer Science")).toEqual(["B.Tech in Computer Science", "", "", ""]);
+  });
+
+  it("takes links, tools and a grade out of the bullets", () => {
+    const lines = ["Built it", "GitHub: https://github.com/a/b", "Technologies: Python, SQL, React"];
+    expect(entryFrom("project", "App", lines)).toMatchObject({
+      bullets: ["Built it"],
+      links: [{ text: "GitHub", url: "https://github.com/a/b" }],
+      tools: "Technologies: Python, SQL, React",
+    });
+    expect(entryFrom("school", "X", ["CGPA: 8.18"])).toMatchObject({ grade: "CGPA: 8.18", bullets: [] });
   });
 });
 
