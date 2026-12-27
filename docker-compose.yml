@@ -1,13 +1,14 @@
 # Local development stack: the app plus its own Postgres.
 #
-#   docker compose up --build
+#   docker compose up --build -d
 #
 # Auth and file storage still use your hosted Supabase project (set
-# NEXT_PUBLIC_SUPABASE_URL / ANON_KEY in .env.local) — only the application
-# database is local here, so you can develop without touching production data.
+# NEXT_PUBLIC_SUPABASE_URL / ANON_KEY in .env, which is the file Compose reads) —
+# only the application database is local here, so you can develop without touching
+# production data.
 #
-# First run, in another terminal:
-#   docker compose exec app npx prisma db push
+# First run, from the project folder, to create the tables:
+#   DIRECT_URL=postgresql://recut:<POSTGRES_PASSWORD>@127.0.0.1:5432/recut npx prisma db push
 
 services:
   db:
@@ -24,8 +25,7 @@ services:
     volumes:
       - postgres-data:/var/lib/postgresql/data
     healthcheck:
-      # The app's entrypoint runs migrations immediately, so it must not start
-      # until Postgres is actually accepting connections.
+      # The app waits for this, so it never starts before Postgres answers.
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-recut} -d ${POSTGRES_DB:-recut}"]
       interval: 5s
       timeout: 5s
@@ -50,6 +50,7 @@ services:
       NEXT_PUBLIC_SUPABASE_ANON_KEY: ${NEXT_PUBLIC_SUPABASE_ANON_KEY}
       GEMINI_API_KEY: ${GEMINI_API_KEY}
       GROQ_API_KEY: ${GROQ_API_KEY}
+      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY}
       DAILY_AI_LIMIT: ${DAILY_AI_LIMIT:-20}
 
 volumes:

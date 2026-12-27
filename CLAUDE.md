@@ -10,9 +10,10 @@ credible to a hiring manager reading the code, and be pleasant to use daily.
 
 The differentiator is the **Vault → Tailor loop**, not the individual AI tools:
 write your experience once (every role, project, skill, with all the bullets),
-then re-cut it per job description. Everything else — cover letters, interview
-prep, chat — reads from that same Vault. Keep this front and centre; it's what
-separates this from every other resume checker.
+then re-cut it per job description. Cover letters and chat read from that same
+Vault; match analysis, the improver and interview prep read the uploaded resume.
+Keep the loop front and centre; it's what separates this from every other resume
+checker.
 
 ---
 
@@ -51,11 +52,17 @@ visitor would hold a real session that can reach Supabase directly.
 fetch-then-check; never `update({ where: { id } })` alone.
 
 ### AI calls
-Always `generateAIObject` from `src/lib/ai-provider.ts` for structured output —
-never a raw provider call, never bare `JSON.parse`. It handles quota, failover,
-extraction and repair-retry. Pass `userId` so the call is metered.
-Prose-only calls (cover letter, chat) use `generateAIContent` **and must call
-`consumeAiCredit` explicitly**.
+Only through `src/lib/ai-provider.ts`, never a raw provider call:
+`generateAIObject` for structured output (never bare `JSON.parse`),
+`generateAIContent` for prose (cover letter, chat). Both fail over and both
+require `userId`: a credit is taken before the call and given back if no provider
+answers. Never call `consumeAiCredit` yourself. A prompt over 100,000 characters
+is refused with a reason, never cut.
+
+A tailored resume is checked against the Vault before it is saved (`fromVault`
+and `skillsInVault` in `vault.ts`): titles and "original" lines are always the
+Vault's own text, never the model's copy of it. Cover letters and chat have only
+their prompts to keep them honest.
 
 ### Validation (`src/lib/schemas.ts`)
 Two different postures, deliberately:
@@ -79,7 +86,9 @@ it the screen waits forever.
 
 ### Data fetching
 Pages are **server components** that fetch and pass data down; clients receive
-`initialItems`-style props. Don't fetch on mount in an effect — the lint rule
+`initialItems`-style props. A failed load throws, so `error.tsx` shows; an empty
+list would tell people their work is gone. Don't fetch on mount in an effect — the
+lint rule
 `react-hooks/set-state-in-effect` will fail CI. After an AI call, call
 `router.refresh()` so the header's quota chip updates.
 
@@ -116,9 +125,12 @@ erasure is incomplete). Server-side only, never `NEXT_PUBLIC_`.
 and the policy stops being true — update both, and bump `policyUpdated` in
 `src/lib/site.ts`, which also holds the published contact address.
 
-Supabase needs a storage bucket named **`resumes`**. Keep it **private** — uploads
-and deletes run as the signed-in user under RLS, and the file is never read back
-(parsed text is stored on `Resume`), so no public URL is required.
+### Supabase setup
+`prisma/supabase.sql` holds what Prisma can't create: the private `resumes`
+bucket, its own-folder rule, and no table access from the browser. Run it on every
+new project. The bucket stays **private**: uploads and deletes run as the
+signed-in user under RLS, and the file is never read back (parsed text is stored
+on `Resume`).
 
 ## Commands
 
@@ -126,6 +138,7 @@ and deletes run as the signed-in user under RLS, and the file is never read back
 npm run dev / build / lint / typecheck / test
 npm run seed:demo      # seed the read-only demo account
 npx prisma db push     # apply schema changes
+npx prisma db execute --file prisma/supabase.sql   # new Supabase project: bucket + access
 ```
 
 ---
@@ -138,12 +151,16 @@ Deliberate scope cuts, not broken code. Add when the pain is real, not before.
    more layouts here; ~1h each. Nice-to-have.
 2. **Chat history** — per-session only. Needs a `ChatMessage` model + migration +
    load/save wiring. ~2h. Do it if chat gets heavy use.
-3. **Pagination** — lists cap at 25–50 rows. Cursor pagination. Defer until a
-   real list actually exceeds the cap.
+3. **Pagination** — drafts and letters cap at 50 rows, interview sessions at 25;
+   the tracker, resumes and Vault load everything. Cursor pagination. Defer until
+   a real list actually gets that long.
 4. **`sample-report`** — static/hardcoded landing showcase. Fine as-is; only wire
    it to real demo data if the hardcoding ever misleads.
 5. **Email notifications** — none. No compelling trigger for a synchronous
    web app the owner opens directly; treat as YAGNI unless a real need appears.
+6. **Password reset** — none. The login page gives the contact address instead.
+   Needs a request page, a new-password page and Supabase email delivery. Build it
+   before anyone but the owner depends on an account.
 
 ## History worth knowing
 

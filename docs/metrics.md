@@ -72,21 +72,6 @@ The order was swapped because of the run above: Groq first, Gemini as backup.
 
 ## Repo facts (27 Dec 2026)
 
-140+ commits since May 2026 · ~13.6k lines of TypeScript · 68 tests (incl. a
-cross-account isolation suite covering 13 write paths) · CI gate: lint,
-typecheck, test, build · 40 server actions.
-
-## Resume bullets (only measured claims)
-
-- Built a schema-validated LLM pipeline (Zod) with repair-retry and automatic
-  failover between two providers (Groq, Gemini); served **100% of normally paced
-  requests (24/24)** across two real primary-provider outages.
-- Used benchmark data to reorder those providers, cutting median response time
-  during a real outage from **19.8s to 1.3s**.
-- Cut wasted provider calls per request by **37% (3.17 → 2.0)** by failing over
-  immediately on provider errors, verified by a benchmark harness and unit
-  tests that fail against the old logic.
-- Caught a silent production outage (both LLM models retired upstream) with
-  that harness, and added a scheduled CI probe that alerts on model retirement.
-- Shipped with **68 automated tests**, including a cross-account isolation
-  suite, behind a lint/typecheck/test/build CI gate.
+150+ commits since May 2026 · 101 tests (incl. a cross-account isolation suite
+covering 13 write paths) · CI gate: lint, typecheck, test, build · 40 server
+actions.

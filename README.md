@@ -44,9 +44,9 @@ subset, rewords each bullet for that job, and gives you a document to send.
                                                        PDF · DOCX · link
 ```
 
-Everything else in the app hangs off that same Vault: cover letters, interview
-questions, and the career chat all read from it, so they're grounded in your
-actual experience rather than generic advice.
+Cover letters and the career chat read from that same Vault, so they're grounded
+in your actual experience rather than generic advice. Match analysis, the
+improver and interview prep work on the resume you upload.
 
 ---
 
@@ -58,8 +58,8 @@ actual experience rather than generic advice.
 | **Instant Tailor** | Picks the relevant Vault items for a posting and rewords the bullets for it. Every draft is saved, with a side-by-side view of what changed. |
 | **Job match analysis** | ATS-style match score, matching vs missing skills, and specific fixes. |
 | **AI Improver** | Scores a resume, flags weak bullets by severity, and rewrites any bullet in four styles. |
-| **Interview Prep** | Generates the questions this posting would actually ask *you*, grades your answers, and rewrites them. |
-| **Cover letters** | Drafted from the Vault, saved and searchable. |
+| **Interview Prep** | Generates the questions this posting would actually ask *you*, from your resume, then grades your answers and rewrites them. |
+| **Cover letters** | Drafted from the Vault and saved. |
 | **Ask AI** | Career questions answered against your own resume and Vault. |
 | **Application tracker** | Pipeline by status, with notes and match scores. |
 | **Analytics** | Funnel, application cadence, match-score distribution, and the skill gaps that keep recurring. |
@@ -97,6 +97,9 @@ provider B → parse + validate
 provider B + repair prompt        → typed AIError, handled by the caller
 ```
 
+A provider that refuses outright (overloaded, rate-limited, retired model) skips
+the repair step, since there is no output to repair.
+
 Extraction ([`extract-json.ts`](src/lib/extract-json.ts)) strips fences and
 falls back to outermost-brace matching; validation
 ([`schemas.ts`](src/lib/schemas.ts)) uses Zod schemas that are deliberately
@@ -105,14 +108,25 @@ mapping unknown severities to `medium` — because rejecting a whole response ov
 a coercible field just burns a retry. The same file's **user-input** schemas are
 strict, because that's the trust boundary.
 
+### Not letting the model rewrite your history
+
+Valid JSON can still hold a job you never had. Told to rewrite "helped maintain
+X", a model writes "maintained X", or adds a percentage. So the tailoring output
+is checked against the Vault ([`vault.ts`](src/actions/vault.ts)) before anyone
+sees it: job titles and the "original" lines come from the Vault, never from the
+model's copy; an entry or skill the Vault doesn't have is dropped; and a rewrite
+that adds a number or turns shared work into solo work falls back to your own
+line. It can't catch every overstatement, so the screen shows each rewrite next
+to its original.
+
 ### Rate limiting on someone else's dime
 
 The deployment runs on my own API keys, so an open signup is an open invitation
 to drain them. [`quota.ts`](src/lib/quota.ts) enforces a per-user daily cap with
 two guarded `UPDATE`s — the increment is conditional on `count < limit`, so
 Postgres evaluates the check and the cap can't be exceeded by concurrent
-requests. Credits are consumed *before* the provider call, so a rejected request
-costs nothing.
+requests. A credit is taken *before* the provider call, so a request over the cap
+never reaches a provider, and given back if no provider answers.
 
 ### Not fetching arbitrary URLs, carelessly
 
@@ -162,14 +176,15 @@ git clone https://github.com/sidharth-vijayan/recut.git
 cd recut
 npm install
 cp .env.example .env.local     # then fill it in
-npx prisma db push
+npx prisma db push                                 # tables
+npx prisma db execute --file prisma/supabase.sql   # storage and access rules
 npm run dev
 ```
 
-In Supabase, create a **private storage bucket named `resumes`** — uploads fail
-without it. Private is correct: uploads and deletes run as the signed-in user
-under RLS, and the file is never read back (the parsed text is stored in the
-database), so nothing needs a public URL.
+[`prisma/supabase.sql`](prisma/supabase.sql) does what Prisma can't: it creates
+the private `resumes` bucket (uploads fail without it), limits each person to
+their own folder in it, and closes the tables to the browser, because this app
+only reaches them from the server.
 
 ### Optional: seed the read-only demo account
 
@@ -195,14 +210,15 @@ npm run seed:demo  # seed the demo account
 ### Docker
 
 ```bash
-docker compose up --build
-docker compose exec app npx prisma db push   # first run only
+docker compose up --build -d
+# first run only, from the project folder, to create the tables:
+DIRECT_URL=postgresql://recut:<POSTGRES_PASSWORD>@127.0.0.1:5432/recut npx prisma db push
 ```
 
 Runs the app against a local Postgres; auth and storage still use your hosted
-Supabase project. Compose reads `.env`, and `POSTGRES_PASSWORD` has no default
-— set it there, so no database credential is ever committed. The database is
-published on loopback only.
+Supabase project. Compose reads `.env`, not `.env.local`, and `POSTGRES_PASSWORD`
+has no default — set it there, so no database credential is ever committed. The
+database is published on loopback only.
 
 ---
 
@@ -245,7 +261,8 @@ Working and deployed. Not yet built:
 - [ ] Email notifications for follow-up reminders (needs a transactional email provider)
 - [ ] Multiple resume templates — one ATS-safe layout today
 - [ ] Persisted chat history — conversations are per-session
-- [ ] Pagination — list views cap at 25–50 rows
+- [ ] Pagination — drafts and letters show the latest 50, interview sessions the latest 25
+- [ ] Password reset — for now, the login page says who to write to
 
 ---
 
