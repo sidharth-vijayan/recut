@@ -19,6 +19,7 @@ interface AddApplicationModalProps {
   onClose: () => void;
   prefill?: {
     jobTitle?: string;
+    company?: string;
     matchScore?: number;
     jobDescription?: string;
   };
@@ -34,6 +35,7 @@ const statusOptions: { value: ApplicationStatus; label: string }[] = [
   { value: "applied", label: "Applied" },
   { value: "interview", label: "Interview" },
   { value: "offer", label: "Offer" },
+  { value: "rejected", label: "Rejected" },
   { value: "saved", label: "Saved / Bookmarked" },
 ];
 
@@ -49,7 +51,7 @@ export function AddApplicationModal({
   // Callers mount this only while it is open, so each open is a fresh mount and
   // the initial state can be read straight from props. Seeding it from an
   // effect instead meant an extra render pass every time the modal appeared.
-  const [company, setCompany] = useState(editData?.company ?? "");
+  const [company, setCompany] = useState(editData?.company ?? prefill?.company ?? "");
   const [jobTitle, setJobTitle] = useState(
     editData?.jobTitle ?? prefill?.jobTitle ?? ""
   );

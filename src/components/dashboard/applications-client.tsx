@@ -12,7 +12,7 @@ import {
   FileText,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { orError } from "@/lib/utils";
+import { formatDate, orError } from "@/lib/utils";
 import {
   AddApplicationModal,
   type ResumeOption,
@@ -83,30 +83,33 @@ export function ApplicationsClient({ initialApplications, resumeOptions }: Appli
   });
 
   const handleStatusUpdate = async (id: string, status: ApplicationStatus) => {
-    // Optimistic update
+    // Shown at once, and put back if the save fails.
+    const before = applications;
     setApplications(apps => apps.map(app => app.id === id ? { ...app, status } : app));
     setOpenDropdown(null);
 
     const res = await orError(updateApplicationStatus(id, status));
     if (!res.success) {
-      toast("Error", { description: res.error, type: "error" });
-      // Revert optimistic update? For now we just show error.
+      setApplications(before);
+      toast("Couldn't change the status", { description: res.error, type: "error" });
     }
   };
 
   const handleDelete = async (id: string) => {
-    // Optimistic update
+    if (!confirm("Delete this application and the resume copy kept with it?")) return;
+
+    const before = applications;
     setApplications(apps => apps.filter(app => app.id !== id));
 
     const res = await orError(deleteAppAction(id));
     if (!res.success) {
-      toast("Error", { description: res.error, type: "error" });
+      setApplications(before);
+      toast("Couldn't delete", { description: res.error, type: "error" });
     }
   };
 
   const handleRefresh = () => {
-    // A real app might re-fetch from the server, but for now we rely on the modal onSuccess callback to trigger a page reload or state update.
-    // Easiest is to force a page reload to get fresh server data.
+    // The list is state seeded from the server, so a reload picks up the saved row.
     window.location.reload();
   };
 
@@ -230,7 +233,7 @@ export function ApplicationsClient({ initialApplications, resumeOptions }: Appli
                               className="fixed inset-0 z-10"
                               onClick={() => setOpenDropdown(null)}
                             />
-                            <div className="absolute top-full left-0 mt-1 z-20 w-36 rounded-lg border bg-card shadow-lg py-1">
+                            <div className="absolute top-full left-0 mt-1 z-20 w-36 rounded-lg border bg-popover shadow-lg py-1">
                               {allStatuses.map((s) => {
                                 const sc = statusConfig[s];
                                 return (
@@ -260,11 +263,7 @@ export function ApplicationsClient({ initialApplications, resumeOptions }: Appli
                     <div className="flex items-center gap-4 text-xs text-muted-foreground flex-wrap">
                       <span className="flex items-center gap-1">
                         <CalendarDays className="h-3.5 w-3.5" />
-                        {new Date(app.appliedAt).toLocaleDateString("en-IN", {
-                          year: "numeric",
-                          month: "short",
-                          day: "numeric",
-                        })}
+                        {formatDate(app.appliedAt)}
                       </span>
                       {app.matchScore !== undefined && (
                         <span className="flex items-center gap-1.5">

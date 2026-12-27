@@ -11,6 +11,8 @@ export default async function InterviewPage() {
     getResumes(),
     getInterviewSessions(),
   ]);
+  if (!resumesResult.success) throw new Error(resumesResult.error);
+  if (!sessionsResult.success) throw new Error(sessionsResult.error);
 
   return (
     <div className="space-y-6">
@@ -25,8 +27,8 @@ export default async function InterviewPage() {
       </div>
 
       <InterviewClient
-        resumes={resumesResult.success ? resumesResult.data ?? [] : []}
-        sessions={sessionsResult.success ? sessionsResult.data ?? [] : []}
+        resumes={resumesResult.data ?? []}
+        sessions={sessionsResult.data ?? []}
       />
     </div>
   );

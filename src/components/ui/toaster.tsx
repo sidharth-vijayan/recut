@@ -8,7 +8,11 @@ export function Toaster() {
   const { toasts, removeToast } = useToastStore();
 
   return (
-    <div className="fixed bottom-4 right-4 z-[100] flex max-w-sm flex-col gap-2">
+    <div
+      role="status"
+      aria-live="polite"
+      className="fixed bottom-4 right-4 z-[100] flex max-w-sm flex-col gap-2"
+    >
       <AnimatePresence>
         {toasts.map((t) => {
           const isError = t.type === "error";
@@ -47,6 +51,7 @@ export function Toaster() {
               </div>
               <button
                 onClick={() => removeToast(t.id)}
+                aria-label="Dismiss"
                 className="shrink-0 rounded-md p-1 opacity-50 transition-opacity hover:opacity-100 focus:outline-none"
               >
                 <X className="h-4 w-4" />

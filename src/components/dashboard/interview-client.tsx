@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 
 import { Button, buttonVariants } from "@/components/ui/button";
-import { orError } from "@/lib/utils";
+import { formatDate, orError } from "@/lib/utils";
 import { toast } from "@/lib/store/toast";
 import {
   answerInterviewQuestion,
@@ -35,24 +35,6 @@ export function InterviewClient({ resumes, sessions }: Props) {
   const router = useRouter();
   const [active, setActive] = useState<InterviewSession | null>(null);
 
-  if (resumes.length === 0) {
-    return (
-      <div className="rounded-xl border border-dashed bg-card p-10 text-center">
-        <Mic className="mx-auto mb-3 h-8 w-8 text-muted-foreground" aria-hidden="true" />
-        <h3 className="text-base font-semibold text-foreground">
-          Upload a resume first
-        </h3>
-        <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
-          Interview prep builds questions from your resume and the job description
-          together, so it needs a resume on file.
-        </p>
-        <Link href="/dashboard" className={`mt-4 ${buttonVariants({ size: "sm" })}`}>
-          Upload a resume
-        </Link>
-      </div>
-    );
-  }
-
   if (active) {
     return (
       <MockInterview
@@ -67,13 +49,29 @@ export function InterviewClient({ resumes, sessions }: Props) {
 
   return (
     <div className="space-y-6">
-      <NewSessionForm
-        resumes={resumes}
-        onCreated={(session) => {
-          setActive(session);
-          router.refresh();
-        }}
-      />
+      {resumes.length > 0 ? (
+        <NewSessionForm
+          resumes={resumes}
+          onCreated={(session) => {
+            setActive(session);
+            router.refresh();
+          }}
+        />
+      ) : (
+        <div className="rounded-xl border border-dashed bg-card p-10 text-center">
+          <Mic className="mx-auto mb-3 h-8 w-8 text-muted-foreground" aria-hidden="true" />
+          <h3 className="text-base font-semibold text-foreground">
+            Upload a resume first
+          </h3>
+          <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
+            Interview prep builds questions from your resume and the job description
+            together, so it needs a resume on file.
+          </p>
+          <Link href="/dashboard" className={`mt-4 ${buttonVariants({ size: "sm" })}`}>
+            Upload a resume
+          </Link>
+        </div>
+      )}
       <SessionList sessions={sessions} onOpen={setActive} />
     </div>
   );
@@ -230,6 +228,7 @@ function SessionList({
   if (sessions.length === 0) return null;
 
   const handleDelete = async (id: string) => {
+    if (!confirm("Delete this session, with your answers and their feedback?")) return;
     const res = await orError(deleteInterviewSession(id));
     if (res.success) {
       toast("Session deleted", { type: "success" });
@@ -263,7 +262,7 @@ function SessionList({
                 </p>
                 <p className="text-xs text-muted-foreground">
                   {answered} of {session.questions.length} answered ·{" "}
-                  {new Date(session.createdAt).toLocaleDateString()}
+                  {formatDate(session.createdAt)}
                 </p>
               </button>
               <button
@@ -296,7 +295,6 @@ function MockInterview({
   const [questions, setQuestions] = useState(session.questions);
   const [index, setIndex] = useState(0);
 
-  const current = questions[index];
   const answeredCount = questions.filter((q) => q.feedback).length;
 
   const handleAnswered = (updated: InterviewQuestion) => {
@@ -337,12 +335,12 @@ function MockInterview({
         ))}
       </div>
 
-      <QuestionCard
-        key={current.id}
-        sessionId={session.id}
-        question={current}
-        onAnswered={handleAnswered}
-      />
+      {/* All stay mounted, so moving to another question keeps what was typed. */}
+      {questions.map((q, i) => (
+        <div key={q.id} hidden={i !== index}>
+          <QuestionCard sessionId={session.id} question={q} onAnswered={handleAnswered} />
+        </div>
+      ))}
 
       <div className="flex justify-between">
         <Button

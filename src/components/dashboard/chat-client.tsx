@@ -48,6 +48,9 @@ export function ChatClient() {
       setMessages((m) => [...m, { role: "assistant", content: res.data!.answer }]);
       router.refresh();
     } else {
+      // Hand the question back, so a failure doesn't mean typing it again.
+      setMessages(priorHistory);
+      setInput((v) => v || trimmed);
       setError(res.error ?? "Something went wrong.");
     }
   };

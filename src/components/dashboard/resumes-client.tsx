@@ -6,7 +6,7 @@ import Link from "next/link";
 import { FileText, Loader2, Star, Trash2 } from "lucide-react";
 
 import { Button, buttonVariants } from "@/components/ui/button";
-import { orError } from "@/lib/utils";
+import { formatDate, orError } from "@/lib/utils";
 import { toast } from "@/lib/store/toast";
 import { deleteResume, setDefaultResume, type ResumeSummary } from "@/actions/resumes";
 
@@ -87,7 +87,7 @@ export function ResumesClient({ resumes }: { resumes: ResumeSummary[] }) {
                 <p className="text-xs text-muted-foreground">
                   {resume.analysisCount}{" "}
                   {resume.analysisCount === 1 ? "analysis" : "analyses"} · added{" "}
-                  {new Date(resume.createdAt).toLocaleDateString()}
+                  {formatDate(resume.createdAt)}
                 </p>
               </div>
             </div>

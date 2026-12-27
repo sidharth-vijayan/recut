@@ -7,6 +7,7 @@ export const metadata = {
 
 export default async function CoverLetterPage() {
   const result = await getCoverLetters();
+  if (!result.success) throw new Error(result.error);
 
   return (
     <div className="space-y-6">
@@ -19,7 +20,7 @@ export default async function CoverLetterPage() {
         </p>
       </div>
 
-      <CoverLetterClient letters={result.success ? result.data ?? [] : []} />
+      <CoverLetterClient letters={result.data ?? []} />
     </div>
   );
 }

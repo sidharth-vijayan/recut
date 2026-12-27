@@ -6,10 +6,12 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { Eye, EyeOff, Loader2 } from "lucide-react";
 import Link from "next/link";
+import { unstable_rethrow } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
 import { toast } from "@/lib/store/toast";
 import { login, signup } from "@/actions/auth";
+import { SITE } from "@/lib/site";
 
 const loginSchema = z.object({
   email: z.string().email("Please enter a valid email address."),
@@ -74,7 +76,9 @@ export function AuthForm({ mode }: AuthFormProps) {
         const data = res.data as { message?: string } | undefined;
         if (data?.message) setNotice(data.message);
       }
-    } catch {
+    } catch (error) {
+      // A successful sign-in redirects, and the redirect arrives here as a throw.
+      unstable_rethrow(error);
       toast("Error", {
         description: "An unexpected error occurred.",
         type: "error",
@@ -193,8 +197,10 @@ export function AuthForm({ mode }: AuthFormProps) {
                 className="text-sm leading-relaxed text-muted-foreground"
               >
                 I agree to the{" "}
+                {/* A new tab, so reading them doesn't empty the form. */}
                 <Link
                   href="/terms"
+                  target="_blank"
                   className="font-medium text-foreground underline underline-offset-2"
                 >
                   Terms of Use
@@ -202,6 +208,7 @@ export function AuthForm({ mode }: AuthFormProps) {
                 and{" "}
                 <Link
                   href="/privacy"
+                  target="_blank"
                   className="font-medium text-foreground underline underline-offset-2"
                 >
                   Privacy Policy
@@ -238,6 +245,18 @@ export function AuthForm({ mode }: AuthFormProps) {
           {isSignup ? "Log in" : "Sign up"}
         </Link>
       </div>
+
+      {!isSignup && (
+        <p className="text-center text-sm text-muted-foreground">
+          Forgot your password? Write to{" "}
+          <a
+            href={`mailto:${SITE.contactEmail}`}
+            className="underline underline-offset-2 hover:text-foreground"
+          >
+            {SITE.contactEmail}
+          </a>
+        </p>
+      )}
     </div>
   );
 }

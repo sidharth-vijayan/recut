@@ -1,8 +1,22 @@
 "use client";
 
-import { useState, useRef } from "react";
+import { useState } from "react";
 import { Plus, Check, Pencil, RotateCcw, Copy, Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { toast } from "@/lib/store/toast";
+
+/** A line that is only a heading ("Technical Skills", "SKILLS: Python"), not a sentence with "skills" in it. */
+const SKILLS_HEADING =
+  /^[ \t]*(?:[\w&]+ ){0,3}skills(?: (?:&|and) \w+)?[ \t]*(?::[^\n]*)?(?:\n|$)/im;
+
+/** Put a skill on its own line under the resume's skills heading, adding the heading if there is none. */
+export function addSkill(text: string, skill: string): string {
+  const heading = text.match(SKILLS_HEADING);
+  if (!heading) return `${text.trimEnd()}\n\nSKILLS\n${skill}\n`;
+
+  const end = heading.index! + heading[0].length;
+  return `${text.slice(0, end).trimEnd()}\n${skill}\n${text.slice(end)}`;
+}
 
 interface ResumeEditorProps {
   resumeText: string;
@@ -22,50 +36,23 @@ export function ResumeEditor({
   const [text, setText] = useState(resumeText);
   const [addedSkills, setAddedSkills] = useState<Set<string>>(new Set());
   const [copied, setCopied] = useState(false);
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   const insertSkill = (skill: string) => {
-    // Find the SKILLS section and append the skill
-    const skillsSectionRegex = /(SKILLS|Skills|TECHNICAL SKILLS|Technical Skills)[^\n]*\n/i;
-    const match = text.match(skillsSectionRegex);
-
-    let updatedText: string;
-    if (match && match.index !== undefined) {
-      const afterSkills = text.substring(match.index + match[0].length);
-      const nextSectionMatch = afterSkills.match(/\n[A-Z]{2,}[A-Z\s]*\n/);
-      const insertPos = nextSectionMatch?.index
-        ? match.index + match[0].length + nextSectionMatch.index
-        : match.index + match[0].length + afterSkills.indexOf("\n\n");
-
-      if (insertPos > match.index) {
-        updatedText =
-          text.substring(0, insertPos) +
-          `\n${skill}` +
-          text.substring(insertPos);
-      } else {
-        updatedText =
-          text.substring(0, match.index + match[0].length) +
-          `${skill}, ` +
-          text.substring(match.index + match[0].length);
-      }
-    } else {
-      const textarea = textareaRef.current;
-      if (textarea && textarea.selectionStart !== undefined) {
-        const pos = textarea.selectionStart;
-        updatedText = text.substring(0, pos) + skill + text.substring(pos);
-      } else {
-        updatedText = text + `\n${skill}`;
-      }
-    }
-
-    setText(updatedText);
+    setText((current) => addSkill(current, skill));
     setAddedSkills((prev) => new Set(prev).add(skill));
   };
 
   const handleCopy = async () => {
-    await navigator.clipboard.writeText(text);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      toast("Couldn't copy", {
+        description: "Select the text and copy it manually.",
+        type: "error",
+      });
+    }
   };
 
   const handleDownload = () => {
@@ -87,7 +74,7 @@ export function ResumeEditor({
             Resume Editor
           </h3>
           <p className="text-sm text-muted-foreground mt-1">
-            Click on missing skills below to insert them into your resume, then
+            Add the missing skills you really have, edit anything else, then
             re-analyze.
           </p>
         </div>
@@ -110,7 +97,7 @@ export function ResumeEditor({
               Missing Keywords
             </h4>
             <p className="text-xs text-muted-foreground mb-3">
-              Click to add to your resume
+              Click the ones you have. The rest are gaps, not typos.
             </p>
             <div className="flex flex-wrap gap-2">
               {missingSkills.map((skill) => {
@@ -195,7 +182,7 @@ export function ResumeEditor({
               </span>
             </div>
             <textarea
-              ref={textareaRef}
+              aria-label="Resume text"
               value={text}
               onChange={(e) => setText(e.target.value)}
               className="w-full min-h-[600px] bg-transparent px-4 py-4 text-sm text-foreground font-mono leading-relaxed focus:outline-none resize-y"

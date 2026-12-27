@@ -1,8 +1,13 @@
 import { getResumes } from "@/actions/resumes";
 import { ImproveClient } from "@/components/dashboard/improve-client";
 
+export const metadata = {
+  title: "AI Improver · Recut",
+};
+
 export default async function ImprovePage() {
   const res = await getResumes();
+  if (!res.success) throw new Error(res.error);
 
   return (
     <div className="space-y-6">
@@ -16,7 +21,7 @@ export default async function ImprovePage() {
         </p>
       </div>
 
-      <ImproveClient initialResumes={res.success ? res.data ?? [] : []} />
+      <ImproveClient initialResumes={res.data ?? []} />
     </div>
   );
 }

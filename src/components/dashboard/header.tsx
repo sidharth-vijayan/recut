@@ -90,7 +90,7 @@ export function Header({ profile }: { profile: UserProfile | null }) {
             </Button>
 
             {isOpen && (
-              <div className="absolute right-0 z-50 mt-2.5 w-60 origin-top-right animate-in fade-in slide-in-from-top-2 rounded-xl border bg-card p-1.5 shadow-lg duration-150 ease-out">
+              <div className="absolute right-0 z-50 mt-2.5 w-60 origin-top-right animate-in fade-in slide-in-from-top-2 rounded-xl border bg-popover p-1.5 shadow-lg duration-150 ease-out">
                 <div className="flex flex-col gap-0.5 border-b px-3.5 py-3">
                   <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                     Signed in as

@@ -12,12 +12,11 @@ import {
   FileText,
   Globe,
   Layers,
-  Lock,
   Trash2,
 } from "lucide-react";
 
 import { Button, buttonVariants } from "@/components/ui/button";
-import { orError } from "@/lib/utils";
+import { formatDate, orError } from "@/lib/utils";
 import { toast } from "@/lib/store/toast";
 import {
   deleteTailoredResume,
@@ -63,10 +62,11 @@ function DraftCard({ draft }: { draft: TailoredDraft }) {
   const [copied, setCopied] = useState(false);
   const [showDiff, setShowDiff] = useState(false);
 
-  const bulletCount =
+  const entryCount =
     (draft.data?.experiences.length ?? 0) + (draft.data?.projects.length ?? 0);
 
   const handleDelete = async () => {
+    if (!confirm(`Delete this resume for ${draft.jobTitle}?`)) return;
     setIsBusy(true);
     const res = await orError(deleteTailoredResume(draft.id));
     setIsBusy(false);
@@ -80,6 +80,7 @@ function DraftCard({ draft }: { draft: TailoredDraft }) {
   };
 
   const handleToggleShare = async () => {
+    if (shareId && !confirm("Stop sharing? Anyone you sent the link to will lose access.")) return;
     setIsBusy(true);
     const res = await orError(setTailoredResumeShared(draft.id, !shareId));
     setIsBusy(false);
@@ -98,20 +99,14 @@ function DraftCard({ draft }: { draft: TailoredDraft }) {
     }
   };
 
-  const shareUrl =
-    shareId && typeof window !== "undefined"
-      ? `${window.location.origin}/r/${shareId}`
-      : null;
-
   const handleCopy = async () => {
-    if (!shareUrl) return;
     try {
-      await navigator.clipboard.writeText(shareUrl);
+      await navigator.clipboard.writeText(`${window.location.origin}/r/${shareId}`);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
       toast("Couldn't copy", {
-        description: "Copy the link from the address bar instead.",
+        description: "Open the public page and copy its address instead.",
         type: "error",
       });
     }
@@ -125,8 +120,9 @@ function DraftCard({ draft }: { draft: TailoredDraft }) {
             {draft.jobTitle}
           </h3>
           <p className="text-xs text-muted-foreground">
-            {draft.company} · {bulletCount} sections ·{" "}
-            {new Date(draft.createdAt).toLocaleDateString()}
+            {draft.company && `${draft.company} · `}
+            {entryCount} {entryCount === 1 ? "entry" : "entries"} ·{" "}
+            {formatDate(draft.createdAt)}
           </p>
         </div>
 
@@ -151,17 +147,8 @@ function DraftCard({ draft }: { draft: TailoredDraft }) {
             onClick={handleToggleShare}
             disabled={isBusy}
           >
-            {shareId ? (
-              <>
-                <Globe className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
-                Public
-              </>
-            ) : (
-              <>
-                <Lock className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
-                Private
-              </>
-            )}
+            <Globe className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+            {shareId ? "Stop sharing" : "Share link"}
           </Button>
           <button
             type="button"
@@ -175,11 +162,15 @@ function DraftCard({ draft }: { draft: TailoredDraft }) {
         </div>
       </div>
 
-      {shareUrl && (
-        <div className="mt-3 flex items-center gap-2 rounded-lg bg-muted/50 p-2">
-          <code className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
-            {shareUrl}
-          </code>
+      {shareId && (
+        <div className="mt-3 flex items-center justify-between gap-2 rounded-lg bg-muted/50 p-2">
+          <a
+            href={`/r/${shareId}`}
+            target="_blank"
+            className="px-1 text-xs font-medium text-foreground underline underline-offset-2"
+          >
+            Open the public page
+          </a>
           <Button size="sm" variant="ghost" onClick={handleCopy}>
             {copied ? (
               <>
@@ -189,7 +180,7 @@ function DraftCard({ draft }: { draft: TailoredDraft }) {
             ) : (
               <>
                 <Copy className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
-                Copy
+                Copy link
               </>
             )}
           </Button>
@@ -261,7 +252,7 @@ function DiffView({ data }: { data: NonNullable<TailoredDraft["data"]> }) {
                   className="grid gap-2 rounded-lg bg-muted/40 p-3 sm:grid-cols-[1fr_auto_1fr] sm:items-center"
                 >
                   <p className="text-xs leading-relaxed text-muted-foreground">
-                    {original ?? <em>Newly written for this role</em>}
+                    {original || <em>No matching line in your Vault. Check this one.</em>}
                   </p>
                   <ArrowRight
                     className="hidden h-4 w-4 shrink-0 text-muted-foreground sm:block"

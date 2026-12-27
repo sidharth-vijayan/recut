@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { FileText, Plus, Star, Upload } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -184,13 +185,13 @@ export function OnboardingChecklist({
   hasAnalysis: boolean;
 }) {
   const steps = [
-    { done: hasResume, label: "Upload your resume", href: "/dashboard" },
+    { done: hasResume, label: "Upload your resume" },
     {
       done: vaultCount >= 3,
       label: `Add 3+ items to your Vault (${vaultCount}/3)`,
       href: "/dashboard/vault",
     },
-    { done: hasAnalysis, label: "Run your first job analysis", href: "/dashboard" },
+    { done: hasAnalysis, label: "Run your first job analysis" },
   ];
 
   if (steps.every((s) => s.done)) return null;
@@ -219,7 +220,13 @@ export function OnboardingChecklist({
                 step.done ? "text-muted-foreground line-through" : "text-foreground"
               }
             >
-              {step.label}
+              {step.href && !step.done ? (
+                <Link href={step.href} className="underline underline-offset-2">
+                  {step.label}
+                </Link>
+              ) : (
+                step.label
+              )}
             </span>
           </li>
         ))}

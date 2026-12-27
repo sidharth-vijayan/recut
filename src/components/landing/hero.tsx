@@ -3,6 +3,7 @@
 import { motion } from "framer-motion";
 import { ArrowRight, Loader2, PlayCircle } from "lucide-react";
 import Link from "next/link";
+import { unstable_rethrow } from "next/navigation";
 import { useState, useTransition } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -23,9 +24,14 @@ export function Hero() {
   const handleDemo = () => {
     setError(null);
     startTransition(async () => {
-      const res = await loginAsDemo();
-      // A successful demo sign-in redirects, so reaching here means it failed.
-      if (res && !res.success) setError(res.error ?? "The demo is unavailable.");
+      try {
+        const res = await loginAsDemo();
+        // Opening the demo redirects, so a returned answer means it failed.
+        if (res && !res.success) setError(res.error ?? "The demo is unavailable.");
+      } catch (error) {
+        unstable_rethrow(error);
+        setError("The demo is unavailable.");
+      }
     });
   };
 

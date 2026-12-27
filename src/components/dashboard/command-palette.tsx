@@ -18,6 +18,7 @@ export function CommandPalette() {
   const [query, setQuery] = useState("");
   const [highlighted, setHighlighted] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
 
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -62,13 +63,18 @@ export function CommandPalette() {
     router.push(href);
   };
 
+  const moveTo = (index: number) => {
+    setHighlighted(index);
+    listRef.current?.children[index]?.scrollIntoView({ block: "nearest" });
+  };
+
   const onInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "ArrowDown") {
       e.preventDefault();
-      setHighlighted(Math.min(results.length - 1, activeIndex + 1));
+      moveTo(Math.min(results.length - 1, activeIndex + 1));
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
-      setHighlighted(Math.max(0, activeIndex - 1));
+      moveTo(Math.max(0, activeIndex - 1));
     } else if (e.key === "Enter" && results[activeIndex]) {
       e.preventDefault();
       go(results[activeIndex].href);
@@ -105,7 +111,7 @@ export function CommandPalette() {
           />
         </div>
 
-        <ul className="max-h-80 overflow-y-auto p-2">
+        <ul ref={listRef} className="max-h-80 overflow-y-auto p-2">
           {results.length === 0 ? (
             <li className="px-3 py-6 text-center text-sm text-muted-foreground">
               No pages match &ldquo;{query}&rdquo;.

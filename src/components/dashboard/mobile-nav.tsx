@@ -85,6 +85,7 @@ export function MobileDrawer({
           <button
             type="button"
             onClick={onClose}
+            autoFocus
             aria-label="Close navigation menu"
             className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
           >

@@ -62,6 +62,11 @@ export function VaultClient({ initialItems }: { initialItems: VaultItem[] }) {
   const [formType, setFormType] = useState<VaultItemType>("experience");
   const [formTitle, setFormTitle] = useState("");
   const [bullets, setBullets] = useState<string[]>([""]);
+  const [isDirty, setIsDirty] = useState(false);
+
+  // Opening another entry replaces what is being typed, so ask first.
+  const mayReplaceForm = () =>
+    !showForm || !isDirty || confirm("Discard what you have typed in the open form?");
 
   const fetchItems = async () => {
     const response = await orError(getVaultItems());
@@ -102,6 +107,8 @@ export function VaultClient({ initialItems }: { initialItems: VaultItem[] }) {
   };
 
   const openCreateForm = (type: VaultItemType) => {
+    if (!mayReplaceForm()) return;
+    setIsDirty(false);
     setFormType(type);
     setFormTitle("");
     setBullets([""]);
@@ -110,6 +117,8 @@ export function VaultClient({ initialItems }: { initialItems: VaultItem[] }) {
   };
 
   const openEditForm = (item: VaultItem) => {
+    if (!mayReplaceForm()) return;
+    setIsDirty(false);
     setFormType(item.type);
     setFormTitle(item.title);
     setBullets(Array.isArray(item.bulletPoints) ? [...item.bulletPoints] : [""]);
@@ -129,6 +138,7 @@ export function VaultClient({ initialItems }: { initialItems: VaultItem[] }) {
     if (response.success) {
       toast("Success", { description: "Vault item saved successfully!", type: "success" });
       setShowForm(false);
+      setActiveTab(formType);
       fetchItems();
     } else {
       toast("Error", { description: response.error || "Failed to save item.", type: "error" });
@@ -177,7 +187,7 @@ export function VaultClient({ initialItems }: { initialItems: VaultItem[] }) {
         {(Object.keys(TYPE_COPY) as VaultItemType[]).map((tab) => (
           <button
             key={tab}
-            onClick={() => { setActiveTab(tab); setShowForm(false); }}
+            onClick={() => setActiveTab(tab)}
             className={`pb-3 text-base font-bold transition-all border-b-2 px-1 capitalize ${
               activeTab === tab
                 ? "border-primary text-primary"
@@ -257,10 +267,15 @@ export function VaultClient({ initialItems }: { initialItems: VaultItem[] }) {
         {/* Right Column: Form Editor Sidebar */}
         <div className="lg:col-span-1">
           {showForm ? (
-            <div className="rounded-xl border bg-card p-6 shadow-sm space-y-6 sticky top-28 animate-in slide-in-from-right duration-200">
+            <div
+              // A new form per entry, so the title takes focus and, on a phone,
+              // scrolls the form into view from below the list.
+              key={editingId ?? formType}
+              className="rounded-xl border bg-card p-6 shadow-sm space-y-6 sticky top-28 animate-in slide-in-from-right duration-200"
+            >
               <div className="border-b pb-4">
                 <h3 className="text-lg font-bold text-foreground">
-                  {editingId ? "Edit Vault Item" : `Add to ${TYPE_COPY[activeTab].plural}`}
+                  {editingId ? "Edit Vault Item" : `Add to ${TYPE_COPY[formType].plural}`}
                 </h3>
                 <p className="text-xs text-muted-foreground mt-1">
                   {formType === "education"
@@ -269,7 +284,7 @@ export function VaultClient({ initialItems }: { initialItems: VaultItem[] }) {
                 </p>
               </div>
 
-              <form onSubmit={handleSave} className="space-y-5">
+              <form onSubmit={handleSave} onChange={() => setIsDirty(true)} className="space-y-5">
                 {/* Title */}
                 <div className="space-y-2">
                   <label htmlFor="vault-item-title" className="text-xs font-semibold uppercase text-muted-foreground tracking-wider">
@@ -279,6 +294,7 @@ export function VaultClient({ initialItems }: { initialItems: VaultItem[] }) {
                     id="vault-item-title"
                     type="text"
                     required
+                    autoFocus
                     placeholder={TYPE_COPY[formType].titlePlaceholder}
                     className="w-full rounded-md border bg-transparent px-3.5 py-2.5 text-sm outline-none focus:ring-1 focus:ring-primary"
                     value={formTitle}

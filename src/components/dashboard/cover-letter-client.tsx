@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Check, Copy, Loader2, MessageSquare, Sparkles, Trash2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { orError } from "@/lib/utils";
+import { formatDate, orError } from "@/lib/utils";
 import { JdUrlImport } from "@/components/dashboard/jd-url-import";
 import { toast } from "@/lib/store/toast";
 import {
@@ -172,7 +172,7 @@ function History({
             >
               <span className="block truncate font-medium">{letter.jobTitle}</span>
               <span className="block truncate text-xs opacity-80">
-                {letter.company} · {new Date(letter.createdAt).toLocaleDateString()}
+                {letter.company} · {formatDate(letter.createdAt)}
               </span>
             </button>
           </li>
@@ -206,6 +206,7 @@ function LetterView({
   };
 
   const handleDelete = async () => {
+    if (!confirm(`Delete this letter for ${letter.jobTitle}?`)) return;
     const res = await orError(deleteCoverLetter(letter.id));
     if (res.success) {
       onDeleted();

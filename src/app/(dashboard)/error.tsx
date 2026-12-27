@@ -9,15 +9,15 @@ import { Button } from "@/components/ui/button";
  * Error boundary for the dashboard.
  *
  * Without this, an unhandled render error replaces the whole app with Next's
- * default error screen and the only way out is a manual reload. `reset()`
- * re-renders the failed segment while leaving the shell intact.
+ * default error screen and the only way out is a manual reload. `retry()`
+ * fetches and renders the failed page again while leaving the shell intact.
  */
 export default function DashboardError({
   error,
-  reset,
+  retry,
 }: {
   error: Error & { digest?: string };
-  reset: () => void;
+  retry: () => void;
 }) {
   useEffect(() => {
     console.error("[dashboard] render error:", error);
@@ -36,7 +36,7 @@ export default function DashboardError({
           Reference: {error.digest}
         </code>
       )}
-      <Button onClick={reset} className="mt-5">
+      <Button onClick={retry} className="mt-5">
         <RotateCw className="mr-2 h-4 w-4" aria-hidden="true" />
         Try again
       </Button>
