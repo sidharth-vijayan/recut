@@ -16,10 +16,10 @@ export default function CookiesPage() {
       <p className="text-sm">Last updated: {SITE.policyUpdated}</p>
 
       <p>
-        Short version: {SITE.name} sets one kind of cookie — the one that keeps
-        you signed in — and runs analytics that do not use cookies at all. There
-        are no advertising, tracking or third-party marketing cookies anywhere in
-        this site.
+        Short version: {SITE.name} only sets the cookies that keep you signed in,
+        or keep the live demo open, and runs analytics that do not use cookies at
+        all. There are no advertising, tracking or third-party marketing cookies
+        anywhere in this site.
       </p>
 
       <h2 id="what">What is actually stored on your device</h2>
@@ -55,6 +55,17 @@ export default function CookiesPage() {
             <td>
               A short-lived value used only while a sign-in is being completed,
               to protect the exchange. Deleted as soon as sign-in finishes.
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <code>recut-demo</code>
+            </td>
+            <td>First-party cookie (strictly necessary)</td>
+            <td>
+              Opens the read-only sample account. Set only when you press
+              &ldquo;Try the live demo&rdquo;, and removed when you sign out, sign
+              in to your own account, or close your browser.
             </td>
           </tr>
           <tr>
@@ -104,8 +115,8 @@ export default function CookiesPage() {
 
       <ul>
         <li>
-          the sign-in cookies are strictly necessary — without them the account
-          you asked for cannot work;
+          the sign-in and demo cookies are strictly necessary — without them the
+          account or demo you asked for cannot open;
         </li>
         <li>
           the theme value is stored only because you clicked the toggle asking

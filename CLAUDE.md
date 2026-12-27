@@ -34,13 +34,17 @@ These are load-bearing — breaking them reintroduces bugs that were already fix
 ### Authorization
 All in `src/lib/auth.ts`. Never re-implement a Supabase client in an action.
 
-- `requireUserId()` — auth only
+- `getSessionUser()` — who is asking: the signed-in user, else the demo row
 - `requireSyncedUserId()` — **reads**; guarantees the `User` row exists
 - `requireWritableUserId()` — **writes**; also rejects demo accounts
 - `requireUserProfile()` — full profile row
 
 Supabase Auth and our `User` table are separate stores; signup creates the former
 only. Any insert with a `userId` FK must go through a `*Synced*` helper.
+
+The demo has no login. "Try the live demo" sets the `recut-demo` cookie, which
+opens the `isDemo` row read-only. Don't give it a Supabase account again: every
+visitor would hold a real session that can reach Supabase directly.
 
 **Every mutation is scoped by `userId` in the WHERE clause** — `updateMany` /
 `deleteMany` with `{ id, userId }`, checking `count === 0` for not-found. Never
@@ -101,8 +105,8 @@ All child tables index `userId` and cascade on user delete.
 
 See `.env.example`. `NEXT_PUBLIC_SUPABASE_URL`/`ANON_KEY`, `DATABASE_URL`,
 `DIRECT_URL`, one of `GEMINI_API_KEY`/`GROQ_API_KEY`, optional
-`DAILY_AI_LIMIT` (default 20), `DEMO_EMAIL`/`DEMO_PASSWORD`, and
-`SUPABASE_SERVICE_ROLE_KEY` (seed script, and `deleteAccount` — deleting the
+`DAILY_AI_LIMIT` (default 20), and
+`SUPABASE_SERVICE_ROLE_KEY` (`deleteAccount` only — deleting the
 Supabase Auth record needs admin rights; without the key the row survives and
 erasure is incomplete). Server-side only, never `NEXT_PUBLIC_`.
 

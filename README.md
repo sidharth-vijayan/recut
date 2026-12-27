@@ -177,8 +177,9 @@ database), so nothing needs a public URL.
 npm run seed:demo
 ```
 
-Creates the account behind the "Try the live demo" button and fills it with
-realistic data. Requires `DEMO_EMAIL` and `DEMO_PASSWORD` in `.env.local`.
+Adds the sample account behind the "Try the live demo" button to the database in
+`DATABASE_URL`. It has no password: the button sets a cookie that opens it
+read-only.
 
 ### Commands
 

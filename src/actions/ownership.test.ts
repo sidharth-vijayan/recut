@@ -80,7 +80,6 @@ vi.mock("@/lib/prisma", () => ({
 
 vi.mock("@/lib/auth", async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  requireUserId: async () => currentUser,
   requireSyncedUserId: async () => currentUser,
   requireWritableUserId: async () => currentUser,
 }));

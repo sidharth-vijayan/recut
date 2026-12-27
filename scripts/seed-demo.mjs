@@ -1,112 +1,47 @@
 /**
- * Seed the read-only demo account.
+ * Fill the read-only demo account: `npm run seed:demo`.
  *
- *   node scripts/seed-demo.mjs
- *
- * Creates (or reuses) the Supabase Auth user identified by DEMO_EMAIL /
- * DEMO_PASSWORD, flags the matching row `isDemo`, and fills it with realistic
- * data so the "Try the live demo" button lands on a populated dashboard rather
- * than an empty one.
- *
+ * "Try the live demo" shows whichever `User` row is flagged `isDemo`. Nobody signs
+ * in to it (see `loginAsDemo` in src/actions/auth.ts), so it has no password.
  * Re-runnable: existing demo data is replaced, not duplicated.
  *
- * If SUPABASE_SERVICE_ROLE_KEY is set the auth user is created pre-confirmed.
- * Without it the script falls back to a normal sign-up, which only works if
- * email confirmation is disabled for the project (Authentication → Providers →
- * Email → "Confirm email").
+ * The tailored draft, cover letter and interview feedback below are what the app
+ * itself wrote for this Vault and DEMO_JD. Regenerate them if either changes,
+ * so the demo never shows better writing than the product does.
  */
 
+import { randomUUID } from "node:crypto";
+
 import { config } from "dotenv";
-import { createClient } from "@supabase/supabase-js";
 import { PrismaClient } from "@prisma/client";
 import { Pool } from "pg";
 import { PrismaPg } from "@prisma/adapter-pg";
 
 config({ path: ".env.local" });
 
-const {
-  NEXT_PUBLIC_SUPABASE_URL: SUPABASE_URL,
-  NEXT_PUBLIC_SUPABASE_ANON_KEY: ANON_KEY,
-  SUPABASE_SERVICE_ROLE_KEY: SERVICE_KEY,
-  DEMO_EMAIL,
-  DEMO_PASSWORD,
-  DATABASE_URL,
-} = process.env;
-
-function fail(message) {
-  console.error(`\n  ✖ ${message}\n`);
+if (!process.env.DATABASE_URL) {
+  console.error("DATABASE_URL is missing from .env.local");
   process.exit(1);
 }
 
-if (!SUPABASE_URL || !ANON_KEY) fail("NEXT_PUBLIC_SUPABASE_URL / ANON_KEY missing from .env.local");
-if (!DEMO_EMAIL || !DEMO_PASSWORD) fail("Set DEMO_EMAIL and DEMO_PASSWORD in .env.local first.");
-if (!DATABASE_URL) fail("DATABASE_URL missing from .env.local");
-
 const prisma = new PrismaClient({
-  adapter: new PrismaPg(new Pool({ connectionString: DATABASE_URL })),
+  adapter: new PrismaPg(new Pool({ connectionString: process.env.DATABASE_URL })),
 });
 
-/** Create the auth user, or return the existing one's id. */
-async function ensureAuthUser() {
-  if (SERVICE_KEY) {
-    const admin = createClient(SUPABASE_URL, SERVICE_KEY, {
-      auth: { autoRefreshToken: false, persistSession: false },
-    });
-
-    const { data, error } = await admin.auth.admin.createUser({
-      email: DEMO_EMAIL,
-      password: DEMO_PASSWORD,
-      email_confirm: true,
-    });
-
-    if (data?.user) return data.user.id;
-
-    // Already exists — find it and reset the password so the env value is
-    // guaranteed to work even if it changed since the last seed.
-    if (error && /already/i.test(error.message)) {
-      const { data: list } = await admin.auth.admin.listUsers();
-      const existing = list?.users.find((u) => u.email === DEMO_EMAIL);
-      if (!existing) fail("Demo user reported as existing but could not be found.");
-      await admin.auth.admin.updateUserById(existing.id, {
-        password: DEMO_PASSWORD,
-        email_confirm: true,
-      });
-      return existing.id;
-    }
-
-    fail(`Could not create the demo auth user: ${error?.message}`);
-  }
-
-  // No service key: sign up (or sign in if it already exists) with the anon key.
-  const anon = createClient(SUPABASE_URL, ANON_KEY);
-
-  const signIn = await anon.auth.signInWithPassword({
-    email: DEMO_EMAIL,
-    password: DEMO_PASSWORD,
-  });
-  if (signIn.data?.user) return signIn.data.user.id;
-
-  const signUp = await anon.auth.signUp({
-    email: DEMO_EMAIL,
-    password: DEMO_PASSWORD,
-  });
-  if (signUp.error) fail(`Could not create the demo auth user: ${signUp.error.message}`);
-
-  if (!signUp.data.session) {
-    fail(
-      "The demo user was created but needs email confirmation.\n" +
-        "    Either disable email confirmation in Supabase (Authentication → Providers → Email),\n" +
-        "    confirm it manually, or set SUPABASE_SERVICE_ROLE_KEY and re-run."
-    );
-  }
-
-  return signUp.data.user.id;
-}
+const PROFILE = {
+  // example.com is reserved, so this can never be somebody's real address.
+  email: "siddharth.rao@example.com",
+  name: "Siddharth Rao",
+  location: "Bengaluru, India",
+  linkedinUrl: "linkedin.com/in/demo-candidate",
+  githubUrl: "github.com/demo-candidate",
+  isDemo: true,
+};
 
 const VAULT_ITEMS = [
   {
     type: "experience",
-    title: "Software Engineering Intern — Sparkline",
+    title: "Software Engineering Intern, Northwind Traders (2025 - Present)",
     bulletPoints: [
       "Built an internal analytics dashboard in Next.js and TypeScript used daily by a 20-person operations team, cutting manual report assembly from ~4 hours to under 10 minutes each week.",
       "Migrated 12 REST endpoints to a typed service layer with Zod validation, eliminating a recurring class of production 500s caused by unvalidated payloads.",
@@ -116,7 +51,7 @@ const VAULT_ITEMS = [
   },
   {
     type: "experience",
-    title: "Backend Developer (Freelance) — Meridian Logistics",
+    title: "Freelance Backend Developer, Meridian Logistics (2024 - 2025)",
     bulletPoints: [
       "Designed and shipped a shipment-tracking API in Node.js and Postgres serving ~50k requests/day at 99.9% uptime.",
       "Implemented idempotent webhook processing with a replay queue, removing duplicate-charge incidents entirely.",
@@ -127,8 +62,8 @@ const VAULT_ITEMS = [
     type: "project",
     title: "Recut — AI Career Platform",
     bulletPoints: [
-      "Full-stack Next.js 16 application with Supabase auth, Prisma/Postgres, and a dual-provider AI layer (Gemini with automatic Groq failover).",
-      "Built a schema-validated AI pipeline that parses, validates and repairs model output, cutting malformed-response failures to near zero.",
+      "Full-stack Next.js 16 application with Supabase auth, Prisma/Postgres, and a dual-provider AI layer (Groq with automatic Gemini failover).",
+      "Built a schema-validated AI pipeline that parses, validates and repairs model output.",
       "Implemented per-user rate limiting, ATS-safe PDF/DOCX export, and a public share-link renderer.",
     ],
   },
@@ -150,6 +85,11 @@ const VAULT_ITEMS = [
     title: "Infrastructure & Tools",
     bulletPoints: ["PostgreSQL", "Prisma", "Docker", "GitHub Actions", "Redis", "Supabase", "Vercel", "Git"],
   },
+  {
+    type: "education",
+    title: "B.E. Computer Science (2022 - 2026)",
+    bulletPoints: ["CGPA: 8.6 / 10", "Coursework: Databases, Operating Systems, Distributed Systems"],
+  },
 ];
 
 const APPLICATIONS = [
@@ -164,7 +104,7 @@ const APPLICATIONS = [
 ];
 
 const ANALYSES = [
-  { jobTitle: "Backend Engineer, New Grad", company: "Razorpay", matchScore: 82, missing: ["Kubernetes", "gRPC", "System Design"], matching: ["Node.js", "PostgreSQL", "Docker"], daysAgo: 6 },
+  { jobTitle: "Backend Engineer, New Grad", company: "Razorpay", matchScore: 82, missing: ["Kubernetes", "Kafka", "System Design"], matching: ["Node.js", "PostgreSQL", "Docker"], daysAgo: 6 },
   { jobTitle: "Software Engineer I", company: "Atlassian", matchScore: 74, missing: ["Java", "Kubernetes", "Distributed Systems"], matching: ["TypeScript", "React", "Git"], daysAgo: 11 },
   { jobTitle: "Full Stack Engineer", company: "Zerodha", matchScore: 91, missing: ["Kafka"], matching: ["React", "Node.js", "PostgreSQL", "Redis"], daysAgo: 28 },
   { jobTitle: "Platform Engineer", company: "Freshworks", matchScore: 58, missing: ["Kubernetes", "Terraform", "AWS", "Go"], matching: ["Docker", "CI/CD"], daysAgo: 34 },
@@ -172,27 +112,152 @@ const ANALYSES = [
   { jobTitle: "Junior Backend Engineer", company: "Hasura", matchScore: 85, missing: ["GraphQL", "Haskell"], matching: ["TypeScript", "PostgreSQL", "Docker"], daysAgo: 19 },
 ];
 
+// Written for the demo; not a real posting.
+const DEMO_JD = `Backend Engineer, New Grad (Bengaluru)
+
+You will build and run the services that move money for online businesses.
+
+- Build REST APIs and background jobs, and own them in production.
+- Keep payment flows correct when requests are retried, time out or arrive twice.
+- Find and fix slow queries and endpoints.
+- Write tests, review code and ship through CI/CD.
+
+We look for 0 to 1 years of experience (internships count), solid basics in Node.js,
+Go or Java, SQL, and some work with PostgreSQL, Docker and Git. Redis, Kafka,
+Kubernetes and system design are a bonus.`;
+
+/** One Vault entry with its rewritten bullets, in the same order as the originals. */
+const tailored = (index, tailoredBullets) => ({
+  vaultItemId: "",
+  title: VAULT_ITEMS[index].title,
+  originalBullets: VAULT_ITEMS[index].bulletPoints,
+  tailoredBullets,
+});
+
+const TAILORED = {
+  jobTitle: "Backend Engineer, New Grad",
+  company: "Razorpay",
+  justification:
+    "Selected the intern and freelance roles that demonstrate direct experience building Node.js services, REST APIs, and PostgreSQL-backed systems. Highlighted project work that reinforces full-stack backend skills and included matching technical skills from the candidate's vault.",
+  experiences: [
+    tailored(0, [
+      "Built internal analytics dashboard in Next.js and TypeScript used daily by 20-person ops team, reducing manual report assembly from ~4 hours to under 10 minutes weekly.",
+      "Migrated 12 REST endpoints to a typed service layer with Zod validation, eliminating recurring production 500 errors from unvalidated payloads.",
+      "Added PostgreSQL indexes and query batching to reporting path, reducing p95 dashboard load time from 3.1s to 640ms.",
+      "Wrote onboarding runbook now used for every new engineering intern.",
+    ]),
+    tailored(1, [
+      "Designed and shipped shipment-tracking API in Node.js and PostgreSQL serving ~50k requests/day at 99.9% uptime.",
+      "Implemented idempotent webhook processing with replay queue, removing duplicate-charge incidents entirely.",
+      "Containerised service with Docker and set up GitHub Actions pipeline, cutting deploy time from 25 minutes to 4 minutes.",
+    ]),
+  ],
+  projects: [
+    tailored(2, [
+      "Built full-stack Next.js 16 application with Supabase auth, Prisma/PostgreSQL, and dual-provider AI layer (Groq with automatic Gemini failover).",
+      "Built schema-validated AI pipeline that parses, validates, and repairs model output.",
+      "Implemented per-user rate limiting, ATS-safe PDF/DOCX export, and public share-link renderer.",
+    ]),
+  ],
+  skills: [
+    { category: "Languages & Frameworks", items: ["Node.js", "SQL", "TypeScript", "JavaScript"] },
+    { category: "Infrastructure & Tools", items: ["PostgreSQL", "Docker", "Git", "Redis"] },
+  ],
+  education: VAULT_ITEMS.filter((item) => item.type === "education").map((item) => ({
+    title: item.title,
+    details: item.bulletPoints,
+  })),
+};
+
+const COVER_LETTER = `Dear Razorpay Hiring Team,
+
+I am applying for the Backend Engineer, New Grad position.
+
+As a freelance backend developer at Meridian Logistics, I designed a shipment-tracking API in Node.js with PostgreSQL that handles ~50k requests/day and maintains 99.9% uptime. I implemented idempotent webhook processing with a replay queue, removing duplicate-charge incidents entirely. I containerized the service with Docker and set up a GitHub Actions pipeline that cut deploy time from 25 minutes to 4. As an intern at Northwind Traders, I migrated 12 REST endpoints to a typed service layer with Zod validation, eliminating a recurring class of production 500 errors, and added PostgreSQL indexes and query batching that reduced the p95 dashboard load time from 3.1s to 640ms.
+
+I am eager to learn Go, Kafka, and Kubernetes.
+
+Thank you for considering my application.
+
+Sincerely,
+Siddharth Rao`;
+
+const QUESTIONS = [
+  {
+    category: "technical",
+    question: "Can you walk me through how you implemented idempotent webhook processing for the shipment-tracking API, and how you ensured exactly-once semantics under high load?",
+    rationale: "Probes the candidate's claim of handling retries and idempotency, a key requirement for payment flows.",
+    answer: "A carrier's system sometimes sent us the same webhook twice, and a few customers were billed double because of it. I saved every event's ID in Postgres with a unique constraint, so when a repeat arrived the insert failed and we skipped it. Events that failed halfway went into a replay queue and were retried with the same ID. After that we had no duplicate charges.",
+    feedback: {
+      score: 45,
+      verdict: "The answer is brief and misses key details about concurrency and high-load handling.",
+      strengths: [
+        "Identified duplicate webhook issue",
+        "Used a unique constraint in Postgres to deduplicate",
+        "Implemented a replay queue for partially-failed events",
+      ],
+      improvements: [
+        "Explain how you handle race conditions when two identical webhooks arrive simultaneously",
+        "Describe the transaction or UPSERT logic used to guarantee atomicity",
+        "Show how the solution scales under high load (e.g., connection pooling, batching)",
+        "Provide metrics or testing approach that proved exactly-once semantics",
+      ],
+      rewrittenAnswer: "We noticed that the carrier sometimes sent the same webhook twice, which caused a few customers to be billed double. To prevent this, we stored each event's ID in a Postgres table with a unique constraint. When a duplicate webhook arrived, the insert failed and we simply skipped processing that event. If an event failed partway through, we placed it on a replay queue and retried it using the same ID. After implementing this, we stopped seeing duplicate charges.",
+    },
+  },
+  {
+    category: "technical",
+    question: "Your resume mentions cutting dashboard p95 load time via indexing and query batching; can you describe the specific PostgreSQL indexes you added and how you measured their impact?",
+    rationale: "Validates performance-optimization experience relevant to finding slow queries.",
+  },
+  {
+    category: "technical",
+    question: "Explain how you set up your CI/CD pipeline with GitHub Actions for the Node.js services you built, and what steps you included to guarantee safe deployments?",
+    rationale: "Checks depth of CI/CD knowledge, a core part of the role's shipping responsibilities.",
+  },
+  {
+    category: "technical",
+    question: "Although you have strong Node.js experience, you haven't listed Go or Java; how would you approach learning a new backend language quickly to contribute to existing services?",
+    rationale: "Assesses ability to fill language gaps noted in the job description.",
+  },
+  {
+    category: "behavioral",
+    question: "Tell me about a time when you discovered a performance regression after a deployment and how you resolved it?",
+    rationale: "Evaluates problem-solving under production pressure, reflecting the candidate's dashboard optimization work.",
+  },
+  {
+    category: "behavioral",
+    question: "Describe a situation where you had to coordinate with a non-technical team (e.g., product or design) to define API requirements for the analytics dashboard. How did you ensure alignment?",
+    rationale: "Shows collaboration skills during the internal dashboard project.",
+  },
+  {
+    category: "behavioral",
+    question: "Give an example of a time you received critical feedback on your code or design; how did you respond and what changes did you make?",
+    rationale: "Assesses receptiveness to feedback, important for code review culture.",
+  },
+];
+
 const daysAgo = (n) => new Date(Date.now() - n * 24 * 60 * 60 * 1000);
 
 const DEMO_RESUME_TEXT = `SIDDHARTH RAO
-demo@recut.app | Bengaluru, India | linkedin.com/in/demo-candidate
+siddharth.rao@example.com | Bengaluru, India | linkedin.com/in/demo-candidate
 
 SUMMARY
 Backend-leaning full-stack engineer with internship and freelance experience building
 production TypeScript and Python services. Comfortable owning a feature from schema to deploy.
 
 EXPERIENCE
-Software Engineering Intern — Sparkline (2025 - present)
+Software Engineering Intern, Northwind Traders (2025 - Present)
 - Built an internal analytics dashboard in Next.js used daily by a 20-person team.
 - Migrated 12 REST endpoints to a typed, validated service layer.
 - Cut p95 dashboard load time from 3.1s to 640ms through indexing and query batching.
 
-Backend Developer (Freelance) — Meridian Logistics (2024 - 2025)
+Freelance Backend Developer, Meridian Logistics (2024 - 2025)
 - Shipped a shipment-tracking API in Node.js and Postgres serving 50k requests/day.
 - Implemented idempotent webhook processing with a replay queue.
 
 PROJECTS
-Recut — Full-stack AI career platform (Next.js, Prisma, Supabase, Gemini/Groq).
+Recut — Full-stack AI career platform (Next.js, Prisma, Supabase, Groq/Gemini).
 Transit Delay Predictor — Gradient-boosted arrival-delay model served via FastAPI.
 
 SKILLS
@@ -200,29 +265,15 @@ TypeScript, JavaScript, Python, SQL, React, Next.js, Node.js, FastAPI,
 PostgreSQL, Prisma, Docker, GitHub Actions, Redis, Supabase, Vercel, Git
 
 EDUCATION
-B.E. Computer Science, 2026`;
+B.E. Computer Science (2022 - 2026), CGPA 8.6 / 10`;
 
 async function main() {
-  console.log("→ Ensuring demo auth user…");
-  const userId = await ensureAuthUser();
-  console.log(`  demo auth user: ${userId}`);
-
   console.log("→ Writing demo profile…");
-  await prisma.user.upsert({
-    where: { id: userId },
-    update: { isDemo: true },
-    create: { id: userId, email: DEMO_EMAIL, isDemo: true },
-  });
-
-  await prisma.user.update({
-    where: { id: userId },
-    data: {
-      name: "Siddharth Rao",
-      location: "Bengaluru, India",
-      linkedinUrl: "linkedin.com/in/demo-candidate",
-      githubUrl: "github.com/demo-candidate",
-      isDemo: true,
-    },
+  const existing = await prisma.user.findFirst({ where: { isDemo: true }, select: { id: true } });
+  const { id: userId } = await prisma.user.upsert({
+    where: { id: existing?.id ?? "" },
+    update: PROFILE,
+    create: PROFILE,
   });
 
   console.log("→ Clearing previous demo data…");
@@ -289,63 +340,21 @@ async function main() {
     });
   }
 
-  console.log("→ Seeding a tailored draft…");
-  await prisma.tailoredResume.create({
+  console.log("→ Seeding a tailored draft, a cover letter and an interview session…");
+  const job = { userId, jobTitle: TAILORED.jobTitle, company: TAILORED.company, createdAt: daysAgo(6) };
+  await prisma.tailoredResume.create({ data: { ...job, tailoredData: TAILORED } });
+  await prisma.coverLetter.create({
+    data: { ...job, jobDescription: DEMO_JD, content: COVER_LETTER },
+  });
+  await prisma.interviewSession.create({
     data: {
-      userId,
-      jobTitle: "Backend Engineer, New Grad",
-      company: "Razorpay",
-      tailoredData: {
-        jobTitle: "Backend Engineer, New Grad",
-        company: "Razorpay",
-        justification:
-          "Led with the payments-adjacent reliability work and the highest-throughput service, since the posting emphasises correctness under load over breadth.",
-        experiences: [
-          {
-            vaultItemId: "",
-            title: "Backend Developer (Freelance) — Meridian Logistics",
-            originalBullets: [
-              "Shipped a shipment-tracking API in Node.js and Postgres serving ~50k requests/day at 99.9% uptime.",
-              "Implemented idempotent webhook processing with a replay queue, removing duplicate-charge incidents entirely.",
-            ],
-            tailoredBullets: [
-              "Designed and shipped a Node.js/PostgreSQL tracking API sustaining 50k requests/day at 99.9% uptime.",
-              "Eliminated duplicate-charge incidents by implementing idempotent webhook processing backed by a replay queue.",
-            ],
-          },
-          {
-            vaultItemId: "",
-            title: "Software Engineering Intern — Sparkline",
-            originalBullets: [
-              "Migrated 12 REST endpoints to a typed service layer with Zod validation.",
-              "Added Postgres indexes and query batching to the reporting path.",
-            ],
-            tailoredBullets: [
-              "Hardened 12 production REST endpoints behind a typed, schema-validated service layer, removing a recurring class of 500s.",
-              "Cut p95 latency on the reporting path from 3.1s to 640ms via targeted PostgreSQL indexing and query batching.",
-            ],
-          },
-        ],
-        projects: [
-          {
-            vaultItemId: "",
-            title: "Recut — AI Career Platform",
-            originalBullets: ["Full-stack Next.js application with a dual-provider AI layer."],
-            tailoredBullets: [
-              "Built a fault-tolerant AI service layer with automatic provider failover and schema-validated responses, keeping the feature available through upstream outages.",
-            ],
-          },
-        ],
-        skills: [
-          { category: "Languages", items: ["TypeScript", "JavaScript", "Python", "SQL"] },
-          { category: "Backend", items: ["Node.js", "FastAPI", "PostgreSQL", "Prisma", "Redis"] },
-          { category: "Infrastructure", items: ["Docker", "GitHub Actions", "Vercel"] },
-        ],
-      },
+      ...job,
+      jobDescription: DEMO_JD,
+      questions: QUESTIONS.map((q) => ({ id: randomUUID(), ...q })),
     },
   });
 
-  console.log(`\n  ✔ Demo account ready — sign in as ${DEMO_EMAIL}\n`);
+  console.log("\n  ✔ Demo account ready\n");
 }
 
 main()

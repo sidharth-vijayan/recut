@@ -1,13 +1,13 @@
 "use server";
 
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
 import prisma from "@/lib/prisma";
+import { DEMO_COOKIE } from "@/lib/supabase/middleware";
 import { createClient } from "@/lib/supabase/server";
 import { ActionResponse } from "@/types";
 import { z } from "zod";
-
-export { createClient };
 
 const credentials = z.object({
   email: z.string().trim().toLowerCase().email("Enter a valid email address."),
@@ -61,6 +61,7 @@ export async function login(formData: FormData): Promise<ActionResponse> {
     }
   }
 
+  (await cookies()).delete(DEMO_COOKIE);
   redirect("/dashboard");
 }
 
@@ -107,40 +108,35 @@ export async function signup(formData: FormData): Promise<ActionResponse> {
     }
   }
 
+  (await cookies()).delete(DEMO_COOKIE);
   redirect("/dashboard");
 }
 
 /**
- * Sign in to the shared, read-only demo account.
+ * Open the shared, read-only demo account.
  *
  * Recruiters and first-time visitors will not create an account to look at a
  * portfolio project, so the entire product has to be reachable without one.
  * The demo user is flagged `isDemo`, which makes every write path refuse.
  */
 export async function loginAsDemo(): Promise<ActionResponse> {
-  const email = process.env.DEMO_EMAIL;
-  const password = process.env.DEMO_PASSWORD;
+  const demo = await prisma.user
+    .findFirst({ where: { isDemo: true }, select: { id: true } })
+    .catch((error) => console.error("[auth] could not load the demo:", error));
+  if (!demo) return { success: false, error: "The demo is temporarily unavailable." };
 
-  if (!email || !password) {
-    return {
-      success: false,
-      error: "The demo account isn't configured on this deployment.",
-    };
-  }
-
+  // Someone signed in would otherwise be shown their own account as "the demo".
   const supabase = await createClient();
-  const { error } = await supabase.auth.signInWithPassword({ email, password });
+  await supabase.auth.signOut({ scope: "local" });
 
-  if (error) {
-    console.error("[auth] demo sign-in failed:", error);
-    return { success: false, error: "The demo is temporarily unavailable." };
-  }
-
+  (await cookies()).set(DEMO_COOKIE, "1", { httpOnly: true, sameSite: "lax" });
   redirect("/dashboard");
 }
 
 export async function logout() {
   const supabase = await createClient();
-  await supabase.auth.signOut();
+  // The default would end this person's sessions on their other devices too.
+  await supabase.auth.signOut({ scope: "local" });
+  (await cookies()).delete(DEMO_COOKIE);
   redirect("/login");
 }

@@ -51,8 +51,6 @@ services:
       GEMINI_API_KEY: ${GEMINI_API_KEY}
       GROQ_API_KEY: ${GROQ_API_KEY}
       DAILY_AI_LIMIT: ${DAILY_AI_LIMIT:-20}
-      DEMO_EMAIL: ${DEMO_EMAIL:-}
-      DEMO_PASSWORD: ${DEMO_PASSWORD:-}
 
 volumes:
   postgres-data:

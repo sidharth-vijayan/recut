@@ -1,6 +1,9 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 
+/** Set by "Try the live demo". See `getSessionUser` in src/lib/auth.ts. */
+export const DEMO_COOKIE = 'recut-demo'
+
 /**
  * Refresh the Supabase session cookie and gate `/dashboard`.
  *
@@ -16,7 +19,8 @@ import { NextResponse, type NextRequest } from 'next/server'
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request })
 
-  const isProtectedRoute = request.nextUrl.pathname.startsWith('/dashboard')
+  const isProtectedRoute =
+    request.nextUrl.pathname.startsWith('/dashboard') && !request.cookies.has(DEMO_COOKIE)
   const isAuthRoute =
     request.nextUrl.pathname.startsWith('/login') ||
     request.nextUrl.pathname.startsWith('/signup')
