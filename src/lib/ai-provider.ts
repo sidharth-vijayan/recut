@@ -133,9 +133,12 @@ async function generateWithGroq(opts: AIGenerateOptions): Promise<string> {
   // Cut off mid-sentence: a prose caller would save it as if it were complete.
   if (choice.finish_reason === "length") throw new Error("Groq ran out of output tokens.");
 
-  // This model writes "PCI‑DSS" with a non-breaking hyphen and "4.1 s" with a
-  // narrow space. ATS keyword matching misses both and the PDF font has neither.
-  return text.replace(/[\u2010\u2011]/g, "-").replace(/[\u00a0\u2009\u202f]/g, " ");
+  // This model writes "PCI‑DSS" with a non-breaking hyphen, and "4.1 s" or "99.9 %"
+  // with a narrow space. ATS keyword matching misses both and the PDF font has neither.
+  return text
+    .replace(/[\u2010\u2011]/g, "-")
+    .replace(/(\d)[\u00a0\u2009\u202f](?=%|(?:[kKMB]|ms|s|[KMGT]B)\b)/g, "$1")
+    .replace(/[\u00a0\u2009\u202f]/g, " ");
 }
 
 const PROVIDERS: Record<

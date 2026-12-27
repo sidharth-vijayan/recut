@@ -127,8 +127,8 @@ describe("Groq responses", () => {
   });
 
   it("replaces the hyphens and spaces that ATS and PDF fonts can't read", async () => {
-    groq.mockResolvedValueOnce(groqSays("PCI\u2011DSS in 4.1\u202fs — it’s done"));
-    expect((await prose()).text).toBe("PCI-DSS in 4.1 s — it’s done");
+    groq.mockResolvedValueOnce(groqSays("PCI\u2011DSS in 4.1\u202fs, 99.9\u202f% of 3\u202fservers — it’s done"));
+    expect((await prose()).text).toBe("PCI-DSS in 4.1s, 99.9% of 3 servers — it’s done");
   });
 
   it("fails over instead of returning a letter that was cut off", async () => {

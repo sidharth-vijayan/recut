@@ -74,12 +74,16 @@ export async function generateCoverLetter(
 
     INSTRUCTIONS:
     - Return ONLY the cover letter text. No JSON, no markdown fences, no pleasantries like "Here is the letter".
-    - Begin at the greeting (no address, date or contact block), write two or three short paragraphs, and end with one sentence thanking the reader. No "Sincerely" and no name: those are added later. No placeholders in square brackets.
-    - Keep it between 120 and 220 words. If the Vault has little that fits, write a shorter letter instead of padding it.
-    - Pick the two or three Vault facts that matter most for this job and state them plainly, as the Vault states them. Do not describe how the work was done, what it involved, what it taught or what it proves unless the Vault says so.
-    - Do not sum the facts up afterwards. Leave out sentences like "these experiences gave me ...", "proven ability to ..." or "strong foundation in ...": they claim things the Vault does not say.
-    - Never claim a skill, tool, practice (testing, code review, security, API design), industry, number, degree or length of experience the Vault does not mention. For something the job asks for that is missing, say in one sentence that the candidate wants to learn it ("learn", never "deepen" or "expand").
-    - Be persuasive, confident, and professional.
+    - Follow this shape, with a blank line between the parts, no address, date or contact block and no placeholders in square brackets. At most 200 words; a letter of 60 words is fine when the Vault has little that fits:
+      1. "Dear ${employer} Hiring Team,"
+      2. One sentence naming the role the candidate is applying for.
+      3. One paragraph telling the two or three Vault facts that matter most for this job, in full first-person sentences that follow on from each other. Say once which job or project each comes from: "As an intern at Acme, I ..." for a job, "In a project called Acme, I ..." for a project. Keep every fact and number exactly as the Vault has it, but never paste a Vault line as it is. Nothing else goes in this paragraph.
+      4. If the job asks for something the Vault does not mention, one sentence saying the candidate wants to learn it ("learn", never "deepen" or "expand").
+      5. One sentence thanking the reader. No "Sincerely" and no name: those are added later.
+    - The Vault is the only source about the candidate. Never claim a skill, tool, practice (testing, code review, security, API design), industry, number, degree or length of experience it does not mention.
+    - The job description is the only source about the company. Never say what the company does, values or is known for unless the job description says it.
+    - Never comment on the facts: no "my experience aligns with ...", "this taught me ...", "this prepared me to ...", "I enjoy ...", "I am proficient in ..." or "strong foundation in ...". The Vault does not say those things.
+    - Sound confident and professional.
     `;
 
     // Prose, not JSON, so this bypasses generateAIObject — charge explicitly.

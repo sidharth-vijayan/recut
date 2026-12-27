@@ -182,8 +182,12 @@ Return ONLY a JSON object matching this schema:
   "verdict": string,           // one blunt sentence summarising the answer's quality
   "strengths": string[],       // 1-3 things the answer genuinely does well
   "improvements": string[],    // 2-4 specific, actionable fixes
-  "rewrittenAnswer": string    // a stronger version, using ONLY facts the candidate gave
+  "rewrittenAnswer": string    // the same answer, better told, using ONLY facts the candidate gave
 }
+
+rewrittenAnswer is what the candidate will say out loud, so it must be true. Never add a
+technique, tool, number or result they did not mention. Where the answer needs one, leave
+a short prompt in square brackets instead, such as [say how you tested this].
 
 --- QUESTION ---
 ${target.question}
