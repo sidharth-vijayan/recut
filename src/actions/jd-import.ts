@@ -4,8 +4,9 @@ import dns from "node:dns/promises";
 import net from "node:net";
 
 import { ActionResponse } from "@/types";
-import { requireSyncedUserId } from "@/lib/auth";
+import { requireWritableUserId } from "@/lib/auth";
 import { toActionError } from "@/lib/errors";
+import { htmlToText, isBlockedAddress } from "@/lib/jd-page";
 
 const FETCH_TIMEOUT_MS = 10_000;
 const MAX_BYTES = 2 * 1024 * 1024;
@@ -19,37 +20,11 @@ const MAX_REDIRECTS = 3;
  * could be pointed at `localhost`, an internal service, or a cloud metadata
  * endpoint (169.254.169.254) to read credentials. Every hop is therefore
  * resolved and range-checked before it is followed.
+ *
+ * ponytail: the name is looked up again by `fetch`, so a hostname that changes
+ * its answer in between gets through. Connect to the checked address through a
+ * custom agent if this ever runs next to something private.
  */
-
-/** Reject anything that isn't a publicly routable unicast address. */
-function isBlockedAddress(ip: string): boolean {
-  if (net.isIPv4(ip)) {
-    const [a, b] = ip.split(".").map(Number);
-    return (
-      a === 0 || // "this network"
-      a === 10 || // private
-      a === 127 || // loopback
-      (a === 169 && b === 254) || // link-local, incl. cloud metadata
-      (a === 172 && b >= 16 && b <= 31) || // private
-      (a === 192 && b === 168) || // private
-      (a === 100 && b >= 64 && b <= 127) || // carrier-grade NAT
-      a >= 224 // multicast + reserved
-    );
-  }
-
-  if (net.isIPv6(ip)) {
-    const normalized = ip.toLowerCase();
-    // ::1 loopback, :: unspecified, fc00::/7 unique-local, fe80::/10 link-local
-    if (normalized === "::1" || normalized === "::") return true;
-    if (/^f[cd]/.test(normalized)) return true;
-    if (/^fe[89ab]/.test(normalized)) return true;
-    // IPv4-mapped (::ffff:10.0.0.1) must be checked against the v4 rules.
-    const mapped = normalized.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/);
-    if (mapped) return isBlockedAddress(mapped[1]);
-  }
-
-  return false;
-}
 
 async function assertPublicUrl(raw: string): Promise<URL> {
   let url: URL;
@@ -87,34 +62,12 @@ async function assertPublicUrl(raw: string): Promise<URL> {
   return url;
 }
 
-/** Strip markup and collapse whitespace into readable text. */
-function htmlToText(html: string): string {
-  return html
-    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, " ")
-    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, " ")
-    .replace(/<noscript\b[^>]*>[\s\S]*?<\/noscript>/gi, " ")
-    .replace(/<\/(p|div|li|br|h[1-6]|tr)>/gi, "\n")
-    .replace(/<li\b[^>]*>/gi, "• ")
-    .replace(/<[^>]+>/g, " ")
-    .replace(/&nbsp;/gi, " ")
-    .replace(/&amp;/gi, "&")
-    .replace(/&lt;/gi, "<")
-    .replace(/&gt;/gi, ">")
-    .replace(/&quot;/gi, '"')
-    .replace(/&#39;/gi, "'")
-    .replace(/[ \t]+/g, " ")
-    .replace(/\n\s*\n\s*\n+/g, "\n\n")
-    .split("\n")
-    .map((line) => line.trim())
-    .join("\n")
-    .trim();
-}
-
 export async function importJobDescription(
   rawUrl: string
 ): Promise<ActionResponse<{ text: string }>> {
   try {
-    await requireSyncedUserId();
+    // Not for the demo account: anyone can open it, and this fetches any address.
+    await requireWritableUserId();
 
     let target = await assertPublicUrl(rawUrl.trim());
 
@@ -162,13 +115,20 @@ export async function importJobDescription(
         return { success: false, error: "That link isn't a web page." };
       }
 
-      // Cap the body so a huge or endless response can't exhaust memory.
-      const buffer = await response.arrayBuffer();
-      if (buffer.byteLength > MAX_BYTES) {
-        return { success: false, error: "That page is too large to import." };
+      // Stop at the cap, so a huge or endless response can't exhaust memory.
+      const chunks: Uint8Array[] = [];
+      let size = 0;
+      // Node can loop over a web stream; the browser types don't say so.
+      const body = (response.body ?? []) as unknown as AsyncIterable<Uint8Array>;
+      for await (const chunk of body) {
+        size += chunk.length;
+        if (size > MAX_BYTES) {
+          return { success: false, error: "That page is too large to import." };
+        }
+        chunks.push(chunk);
       }
 
-      const text = htmlToText(new TextDecoder().decode(buffer));
+      const text = htmlToText(Buffer.concat(chunks).toString("utf8"));
 
       if (text.length < 200) {
         return {
