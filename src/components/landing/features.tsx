@@ -54,7 +54,7 @@ const tools = [
   {
     name: "Analytics",
     description:
-      "Your pipeline, match-score trend and the skill gaps that keep resurfacing.",
+      "Your pipeline, match scores and the skill gaps that keep resurfacing.",
     icon: BarChart3,
   },
 ];

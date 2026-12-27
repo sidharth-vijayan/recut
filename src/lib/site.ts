@@ -4,9 +4,6 @@
  * Consumer-protection and data-protection rules both expect a real, reachable
  * operator behind a public site, so this is deliberately one place rather than
  * a string repeated across four pages.
- *
- * CHANGE `CONTACT_EMAIL` before deploying if you would rather publish a
- * different address — it is the address data-rights requests arrive at.
  */
 export const SITE = {
   name: "Recut",

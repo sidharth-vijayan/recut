@@ -54,9 +54,9 @@ export default function PrivacyPage() {
           <tr>
             <td>Password</td>
             <td>
-              Handled entirely by our authentication provider, Supabase, and
-              stored only as a hash. {SITE.name} never receives or stores your
-              password.
+              Checked by our authentication provider, Supabase, which stores it
+              only as a hash. {SITE.name} passes it straight to Supabase and
+              never stores it.
             </td>
           </tr>
           <tr>
@@ -221,7 +221,8 @@ export default function PrivacyPage() {
         <dt>Access and portability</dt>
         <dd>
           <strong>Export my data</strong> downloads everything we hold about you
-          as a JSON file.
+          as a JSON file. It has the text of your resumes, not the original
+          files.
         </dd>
         <dt>Erasure</dt>
         <dd>
@@ -260,7 +261,7 @@ export default function PrivacyPage() {
 
       <p>
         Traffic is served over HTTPS. Passwords are hashed by Supabase and never
-        seen by this application. Uploaded files live in a private bucket that is
+        stored by this application. Uploaded files live in a private bucket that is
         not publicly readable. Every database query is scoped to the signed-in
         account. No system is perfectly secure, and this one is maintained by one
         person — if you find a problem, please report it to{" "}

@@ -16,7 +16,7 @@ import Link from "next/link";
 const features = [
   "Vault: store every role, project and skill once",
   "Tailor a resume to any job description",
-  "Match score, missing skills and ATS warnings",
+  "Match score, missing skills and specific fixes",
   "Bullet rewrites in four styles",
   "Cover letter drafts",
   "Interview questions, with feedback on your answers",

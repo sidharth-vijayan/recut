@@ -13,9 +13,11 @@ const geistMono = Geist_Mono({
 const plex = IBM_Plex_Sans({ variable: "--font-plex", subsets: ["latin"] });
 
 export const metadata: Metadata = {
+  // The public address, not VERCEL_URL: that one is the deployment's own, behind
+  // a Vercel login, so link previews could not load the picture.
   metadataBase: new URL(
-    process.env.VERCEL_URL
-      ? `https://${process.env.VERCEL_URL}`
+    process.env.VERCEL_PROJECT_PRODUCTION_URL
+      ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
       : "http://localhost:3000"
   ),
   // Describes what the product does. It is not a job board, does not match you

@@ -161,8 +161,8 @@ export function SettingsClient({ user }: { user: UserProfile }) {
       <section className="rounded-xl border bg-card p-6">
         <h3 className="text-base font-semibold text-foreground">AI usage</h3>
         <p className="mb-3 text-sm text-muted-foreground">
-          Each analysis, rewrite, cover letter or interview review uses one
-          generation. The allowance resets at midnight UTC.
+          Every AI action, including each chat question, uses one generation.
+          The allowance resets at midnight UTC.
         </p>
         <div className="flex items-center gap-3">
           <div

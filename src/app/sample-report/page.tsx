@@ -180,7 +180,7 @@ Requirements:
                     <div className="absolute top-0 right-0 -mt-4 -mr-4 w-24 h-24 bg-primary/5 rounded-full blur-xl transition-all duration-500 group-hover:scale-125" />
                     
                     <h3 className="text-base font-semibold text-muted-foreground mb-4 tracking-wide uppercase">
-                      ATS Match Score
+                      Match score
                     </h3>
                     
                     <div className="h-44 w-44 relative flex items-center justify-center">
@@ -191,7 +191,7 @@ Requirements:
                           cx="50"
                           cy="50"
                           r="40"
-                          stroke="hsl(var(--muted))"
+                          stroke="var(--muted)"
                           strokeWidth="8"
                           fill="transparent"
                         />
@@ -200,7 +200,7 @@ Requirements:
                           cx="50"
                           cy="50"
                           r="40"
-                          stroke="hsl(var(--primary))"
+                          stroke="var(--primary)"
                           strokeWidth="8"
                           fill="transparent"
                           strokeDasharray={251.2}
@@ -221,9 +221,6 @@ Requirements:
                       </div>
                     </div>
                     
-                    <p className="text-xs text-muted-foreground mt-4 text-center">
-                      Standard industry benchmark is 75% for HR pre-screening.
-                    </p>
                   </div>
 
                   {/* Executive Summary Card */}
@@ -238,12 +235,8 @@ Requirements:
                         This candidate shows strong alignment with the core full stack competencies, including comprehensive experience in <strong>TypeScript</strong>, <strong>React</strong>, and <strong>Node.js</strong>. Cloud architecture and infrastructure containerization (Docker) are solid. 
                       </p>
                       <p className="text-muted-foreground text-base leading-relaxed mt-3">
-                        However, the target description emphasizes <strong>Next.js (App Router & Server Components)</strong> and <strong>Kubernetes</strong> container orchestration. Integrating references to these technologies, or expanding on caching concepts (Redis), will highly elevate ATS parsing and match viability.
+                        However, the target description emphasizes <strong>Next.js (App Router & Server Components)</strong> and <strong>Kubernetes</strong> container orchestration. The resume mentions neither, nor the Redis caching the posting also asks for.
                       </p>
-                    </div>
-                    <div className="border-t pt-4 mt-4 flex items-center justify-between text-xs text-muted-foreground">
-                      <span>Analyzed by Recut AI Engine</span>
-                      <span className="font-semibold text-primary">High Accuracy Mode</span>
                     </div>
                   </div>
                 </div>
@@ -282,7 +275,7 @@ Requirements:
                     <h3 className="text-lg font-bold text-foreground mb-4 flex items-center justify-between">
                       <span className="flex items-center">
                         <XCircle className="h-5 w-5 text-destructive mr-2 shrink-0" />
-                        Missing Skills ({5})
+                        Missing Skills ({3})
                       </span>
                       <span className="text-xs bg-destructive/10 text-destructive px-2 py-0.5 rounded-full font-semibold">
                         Gaps Found
@@ -290,13 +283,11 @@ Requirements:
                     </h3>
                     <div className="flex flex-wrap gap-2">
                       {[
-                        "Next.js", "Kubernetes", "Redis", 
-                        "CI/CD (GitHub Actions)", "Unit Testing"
+                        "Next.js", "Kubernetes", "Redis"
                       ].map((skill) => (
                         <span
                           key={skill}
-                          className="inline-flex items-center rounded-full bg-destructive/10 px-3 py-1.5 text-xs font-semibold text-destructive border border-destructive/10 cursor-pointer hover:bg-destructive/20 transition-all duration-200"
-                          title="Clicking this in dashboard automatically imports keywords for editing"
+                          className="inline-flex items-center rounded-full bg-destructive/10 px-3 py-1.5 text-xs font-semibold text-destructive border border-destructive/10"
                         >
                           {skill}
                         </span>
@@ -312,26 +303,23 @@ Requirements:
                       <Lightbulb className="h-5 w-5 text-amber-500 mr-2 shrink-0" />
                       Actionable Optimization Steps
                     </h3>
-                    <span className="text-xs text-muted-foreground hidden sm:inline-block">
-                      Prioritized by impact score
-                    </span>
                   </div>
                   <div className="divide-y">
                     {[
                       {
                         category: "SKILLS DEPLOYMENT",
                         impact: "HIGH",
-                        suggestion: "Incorporate 'Next.js' in professional experience descriptions, specifically emphasizing familiarity with the App Router or Server Components, as this is a heavily weighted criteria."
+                        suggestion: "The posting asks for hands-on Next.js. If you have used it, say where; if not, leave it out."
                       },
                       {
                         category: "SYSTEM INFRASTRUCTURE",
                         impact: "MEDIUM",
-                        suggestion: "Address the Kubernetes keyword. If you have any foundational familiarity, specify it under your technical skills. Alternatively, compare container tools explicitly in the resume description."
+                        suggestion: "The posting asks for Kubernetes and your resume stops at Docker. List it only if you have worked with it."
                       },
                       {
                         category: "IMPACT QUANTIFICATION",
                         impact: "MEDIUM",
-                        suggestion: "Great usage of metrics, but expand on business outcomes. Consider explicitly linking database indexing in PostgreSQL to actual user response speed or api responsiveness percentages."
+                        suggestion: "Most bullets carry a number. If you measured it, add what the PostgreSQL indexing did for response times."
                       }
                     ].map((item, i) => (
                       <div
@@ -412,7 +400,7 @@ Requirements:
                 Ready to land that interview?
               </h2>
               <p className="text-muted-foreground text-lg leading-relaxed">
-                Upload your resume, paste your dream job, and optimize your keywords with our robust, state-of-the-art AI parsing tool in under 10 seconds.
+                Upload your resume, paste a job description, and see what matches, what is missing and what to change.
               </p>
               
               <div className="pt-4 flex flex-col sm:flex-row justify-center gap-4">

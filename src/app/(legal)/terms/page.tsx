@@ -45,8 +45,11 @@ export default function TermsPage() {
 
       <p>
         You must be at least 18 years old and able to enter a binding agreement.
-        One account per person. Provide a real email address — it is the only way
-        to recover access.
+        One account per person. Provide a real email address: there is no
+        self-service password reset yet, so if you are locked out you have to
+        write to{" "}
+        <a href={`mailto:${SITE.contactEmail}`}>{SITE.contactEmail}</a> from the
+        address you signed up with.
       </p>
 
       <h2 id="limits">Free access and fair use</h2>
@@ -60,9 +63,8 @@ export default function TermsPage() {
         It is free because the AI calls run on the operator&apos;s own API keys,
         which is also why there is a limit: each account gets{" "}
         <strong>{DAILY_AI_LIMIT} AI generations per day</strong>, resetting at
-        midnight UTC. An analysis, a bullet rewrite, a cover letter, a tailored
-        resume, an interview question set and an answer review each use one. You
-        can see how many you have left in Settings.
+        midnight UTC. Every AI action, including each chat question, uses one.
+        You can see how many you have left in Settings.
       </p>
 
       <p>
