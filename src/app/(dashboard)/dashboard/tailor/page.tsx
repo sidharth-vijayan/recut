@@ -1,15 +1,15 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { tailorVaultWithAI } from "@/actions/vault";
 import { Button } from "@/components/ui/button";
-import { orError } from "@/lib/utils";
+import { jobLabel, orError } from "@/lib/utils";
 import { 
   Sparkles, 
   ArrowRight, 
   Loader2, 
   FileText, 
-  ArrowUpRight, 
   CheckCircle2, 
   AlertCircle, 
   Undo,
@@ -17,32 +17,10 @@ import {
   Lightbulb
 } from "lucide-react";
 import { toast } from "@/lib/store/toast";
-import Link from "next/link";
-
-interface TailoredResumeData {
-  id: string;
-  jobTitle: string;
-  company: string;
-  justification: string;
-  experiences: Array<{
-    vaultItemId: string;
-    title: string;
-    originalBullets: string[];
-    tailoredBullets: string[];
-  }>;
-  projects: Array<{
-    vaultItemId: string;
-    title: string;
-    originalBullets: string[];
-    tailoredBullets: string[];
-  }>;
-  skills: Array<{
-    category: string;
-    items: string[];
-  }>;  education: Array<{ title: string; details: string[] }>;
-}
+import type { TailoredResumeData } from "@/lib/schemas";
 
 export default function TailorPage() {
+  const router = useRouter();
   // Workflow step: "input" | "loading" | "review"
   const [step, setStep] = useState<"input" | "loading" | "review">("input");
   
@@ -50,7 +28,7 @@ export default function TailorPage() {
   const [jobDescription, setJobDescription] = useState("");
   
   // AI tailored output
-  const [tailoredData, setTailoredData] = useState<TailoredResumeData | null>(null);
+  const [tailoredData, setTailoredData] = useState<(TailoredResumeData & { id: string }) | null>(null);
 
   const handleTailor = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -68,6 +46,7 @@ export default function TailorPage() {
     if (response.success && response.data) {
       setTailoredData(response.data);
       setStep("review");
+      router.refresh();
       toast("Tailored Successfully!", {
         description: "Your Vault bullet points have been optimized for this job description.",
         type: "success"
@@ -196,7 +175,7 @@ Requirements:
           <Loader2 className="h-16 w-16 text-primary animate-spin mb-6" />
           <h2 className="text-2xl font-semibold text-foreground tracking-tight">AI Tailoring in Progress...</h2>
           <p className="text-muted-foreground mt-2 max-w-md text-base leading-relaxed">
-            Comparing the job description keywords with your Vault database, ranking experience metrics, and writing optimized bullet achievements. This will take under 10 seconds.
+            Comparing the job description keywords with your Vault database, ranking experience metrics, and writing optimized bullet achievements.
           </p>
         </div>
       )}
@@ -213,7 +192,7 @@ Requirements:
                 Tailoring Strategy Completed
               </span>
               <h2 className="text-2xl font-semibold text-foreground tracking-tight">
-                {tailoredData.jobTitle} | {tailoredData.company}
+                {jobLabel(tailoredData.jobTitle, tailoredData.company)}
               </h2>
               <p className="text-sm text-muted-foreground mt-1 max-w-2xl leading-relaxed">
                 <strong>Justification:</strong> {tailoredData.justification}
@@ -242,61 +221,22 @@ Requirements:
             </p>
           </div>
 
-          {/* Core Content Layout: Experiences & Projects */}
-          <div className="space-y-6">
-            <h3 className="text-xl font-semibold border-b pb-2 flex items-center gap-2">
-              <FileText className="h-5.5 w-5.5 text-primary" />
-              Tailored Professional Experience
-            </h3>
-
-            {tailoredData.experiences.map((exp, i) => (
-              <div key={i} className="rounded-xl border bg-card p-6 shadow-sm space-y-6">
-                <h4 className="text-lg font-bold text-foreground border-b pb-3">{exp.title}</h4>
-                
-                <div className="space-y-4">
-                  {exp.tailoredBullets.map((bullet, idx) => (
-                    <div key={idx} className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start p-4 rounded-lg bg-muted/20 border hover:bg-muted/30 transition-all">
-                      {/* Left: Original */}
-                      <div className="space-y-1.5">
-                        <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider block">
-                          Original Vault Bullet
-                        </span>
-                        <p className="text-xs text-muted-foreground leading-relaxed">
-                          {exp.originalBullets[idx] || "—"}
-                        </p>
-                      </div>
-
-                      {/* Right: Tailored */}
-                      <div className="space-y-1.5 border-t lg:border-t-0 lg:border-l pt-4 lg:pt-0 lg:pl-6">
-                        <span className="text-[10px] font-semibold text-primary uppercase tracking-wider block flex items-center gap-1">
-                          <Sparkles className="h-3 w-3 text-primary animate-pulse" />
-                          Tailored AI Bullet (ATS Optimized)
-                        </span>
-                        <p className="text-sm text-foreground leading-relaxed font-semibold">
-                          {bullet}
-                        </p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            ))}
-          </div>
-
-          {/* Projects (if exists) */}
-          {tailoredData.projects && tailoredData.projects.length > 0 && (
-            <div className="space-y-6 pt-4">
+          {[
+            { heading: "Tailored Professional Experience", entries: tailoredData.experiences },
+            { heading: "Tailored Projects", entries: tailoredData.projects },
+          ].map(({ heading, entries }) => entries.length > 0 && (
+            <div key={heading} className="space-y-6">
               <h3 className="text-xl font-semibold border-b pb-2 flex items-center gap-2">
                 <FileText className="h-5.5 w-5.5 text-primary" />
-                Tailored Projects
+                {heading}
               </h3>
 
-              {tailoredData.projects.map((proj, i) => (
+              {entries.map((entry, i) => (
                 <div key={i} className="rounded-xl border bg-card p-6 shadow-sm space-y-6">
-                  <h4 className="text-lg font-bold text-foreground border-b pb-3">{proj.title}</h4>
-                  
+                  <h4 className="text-lg font-bold text-foreground border-b pb-3">{entry.title}</h4>
+
                   <div className="space-y-4">
-                    {proj.tailoredBullets.map((bullet, idx) => (
+                    {entry.tailoredBullets.map((bullet, idx) => (
                       <div key={idx} className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start p-4 rounded-lg bg-muted/20 border hover:bg-muted/30 transition-all">
                         {/* Left: Original */}
                         <div className="space-y-1.5">
@@ -304,13 +244,13 @@ Requirements:
                             Original Vault Bullet
                           </span>
                           <p className="text-xs text-muted-foreground leading-relaxed">
-                            {proj.originalBullets[idx] || "—"}
+                            {entry.originalBullets[idx] || <em>No matching line in your Vault. Check this one.</em>}
                           </p>
                         </div>
 
                         {/* Right: Tailored */}
                         <div className="space-y-1.5 border-t lg:border-t-0 lg:border-l pt-4 lg:pt-0 lg:pl-6">
-                          <span className="text-[10px] font-semibold text-primary uppercase tracking-wider block flex items-center gap-1">
+                          <span className="text-[10px] font-semibold text-primary uppercase tracking-wider flex items-center gap-1">
                             <Sparkles className="h-3 w-3 text-primary animate-pulse" />
                             Tailored AI Bullet
                           </span>
@@ -324,7 +264,7 @@ Requirements:
                 </div>
               ))}
             </div>
-          )}
+          ))}
 
           {/* Education — copied from the Vault as written, never rewritten */}
           {tailoredData.education.length > 0 && (
@@ -344,6 +284,7 @@ Requirements:
           )}
 
           {/* Technical Skills Tag Summary */}
+          {tailoredData.skills.length > 0 && (
           <div className="rounded-xl border bg-card p-6 shadow-sm space-y-6">
             <h3 className="text-lg font-bold text-foreground border-b pb-3 flex items-center gap-2">
               <CheckCircle2 className="h-5 w-5 text-primary" />
@@ -367,6 +308,7 @@ Requirements:
               ))}
             </div>
           </div>
+          )}
 
           {/* Bottom Export Call To Action */}
           <div className="rounded-2xl border bg-card p-8 md:p-12 text-center shadow-xl space-y-6 relative overflow-hidden">

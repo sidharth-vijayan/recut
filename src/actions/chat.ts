@@ -4,7 +4,6 @@ import { ActionResponse } from "@/types";
 import { generateAIContent } from "@/lib/ai-provider";
 import prisma from "@/lib/prisma";
 import { requireWritableUserId } from "@/lib/auth";
-import { consumeAiCredit } from "@/lib/quota";
 import { toActionError } from "@/lib/errors";
 import { z } from "zod";
 
@@ -54,7 +53,7 @@ export async function askCareerQuestion(
         orderBy: [{ isDefault: "desc" }, { createdAt: "desc" }],
         select: { parsedText: true },
       }),
-      prisma.vaultItem.findMany({ where: { userId }, take: 40 }),
+      prisma.vaultItem.findMany({ where: { userId } }),
     ]);
 
     const vaultContext = vaultItems
@@ -83,17 +82,16 @@ Keep answers under 250 words. Use plain prose or short bullet lists. No preamble
 no "great question", no markdown headers or **bold** — it is shown as plain text.
 
 --- CANDIDATE'S RESUME ---
-${resume?.parsedText?.substring(0, 6000) ?? "No resume uploaded yet."}
+${resume?.parsedText ?? "No resume uploaded yet."}
 
 --- CANDIDATE'S VAULT ---
-${vaultContext ? vaultContext.substring(0, 6000) : "The Vault is empty."}
+${vaultContext || "The Vault is empty."}
 ${transcript ? `\n--- CONVERSATION SO FAR ---\n${transcript}\n` : ""}
 --- CANDIDATE'S QUESTION ---
 ${q}
 `;
 
-    await consumeAiCredit(userId);
-    const result = await generateAIContent({ prompt, jsonMode: false });
+    const result = await generateAIContent({ prompt, jsonMode: false, userId });
 
     return { success: true, data: { answer: result.text.trim() } };
   } catch (error) {

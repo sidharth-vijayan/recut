@@ -88,10 +88,10 @@ Return ONLY a JSON object matching this schema:
 ROLE: ${title} at ${employer}
 
 --- JOB DESCRIPTION ---
-${jd.substring(0, 8000)}
+${jd}
 
 --- CANDIDATE RESUME ---
-${resume.parsedText.substring(0, 8000)}
+${resume.parsedText}
 `;
 
     const { data } = await generateAIObject({
@@ -203,12 +203,18 @@ ${trimmed}
       label: "interview-feedback",
     });
 
-    const updated = questions.map((q) =>
+    // Read again: the whole list is written back, and another answer may have
+    // been saved while the model was working.
+    const latest = await prisma.interviewSession.findFirst({
+      where: { id, userId },
+      select: { questions: true },
+    });
+    const updated = parseQuestions(latest?.questions).map((q) =>
       q.id === questionId ? { ...q, answer: trimmed, feedback } : q
     );
 
     await prisma.interviewSession.update({
-      where: { id: session.id },
+      where: { id, userId },
       data: { questions: updated as unknown as Prisma.InputJsonValue },
     });
 

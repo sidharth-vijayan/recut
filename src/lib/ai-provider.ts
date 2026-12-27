@@ -13,20 +13,18 @@
  *      Zod schema. LLMs return malformed or half-shaped JSON often enough that
  *      trusting `JSON.parse` alone means shipping crashes to users.
  *   3. **Repair-retry** — a response that parses but fails validation is sent
- *      back to the model with its own errors attached, which recovers the large
- *      majority of these without escalating to the fallback provider.
+ *      back to the model once with its own errors attached, so a small slip does
+ *      not need the other provider.
  *
- * Quota is consumed once per logical call, before any provider is contacted, so
- * a rejected request never costs the user a credit.
+ * One credit is taken per logical call before any provider is contacted, and
+ * given back if no provider answered, so a request that gets nothing is free.
  */
 
 import { GoogleGenAI } from "@google/genai";
 import type { z } from "zod";
 
-import { consumeAiCredit } from "@/lib/quota";
+import { consumeAiCredit, refundAiCredit } from "@/lib/quota";
 import { extractJson } from "@/lib/extract-json";
-
-export { extractJson } from "@/lib/extract-json";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -41,12 +39,19 @@ interface AIGenerateOptions {
   jsonMode?: boolean;
 }
 
+interface Metered {
+  /** Whose daily credit pays for the call. Required, so nothing runs unmetered by accident. */
+  userId: string | null;
+}
+
 interface AIGenerateResult {
   /** The raw text response from the model */
   text: string;
   /** Which provider actually fulfilled the request */
   provider: AIProviderName;
 }
+
+const UNAVAILABLE = "The AI is unavailable right now. Please try again later.";
 
 /** Raised when every provider and retry has been exhausted. */
 export class AIError extends Error {
@@ -154,8 +159,28 @@ export function availableProviders(): AIProviderName[] {
   return (["groq", "gemini"] as const).filter((p) => !!process.env[PROVIDERS[p].envKey]);
 }
 
-export function isAIConfigured(): boolean {
-  return availableProviders().length > 0;
+/**
+ * About 25,000 tokens. The Vault has no size limit of its own, so without this
+ * one credit could buy a prompt of any length. Refused rather than cut: a cut
+ * prompt gives a confident answer that ignores half of what the person wrote.
+ */
+const MAX_PROMPT_CHARS = 100_000;
+
+/** Turn away what cannot work, then charge, so being turned away is free. */
+async function startCall({ prompt, userId }: { prompt: string } & Metered) {
+  const providers = availableProviders();
+  if (providers.length === 0) {
+    throw new AIError(
+      "No AI provider is configured. Set GEMINI_API_KEY or GROQ_API_KEY."
+    );
+  }
+  if (prompt.length > MAX_PROMPT_CHARS) {
+    throw new AIError(
+      "That is too much text for one request. Shorten the job description, or remove old entries from your Vault."
+    );
+  }
+  if (userId) await consumeAiCredit(userId);
+  return providers;
 }
 
 // ---------------------------------------------------------------------------
@@ -166,17 +191,13 @@ export function isAIConfigured(): boolean {
  * Generate plain text with automatic Groq → Gemini failover.
  * Prefer `generateAIObject` when you expect structured output.
  *
+ * @throws QuotaError if the user's daily allowance is spent.
  * @throws AIError if every configured provider fails.
  */
 export async function generateAIContent(
-  opts: AIGenerateOptions
+  opts: AIGenerateOptions & Metered
 ): Promise<AIGenerateResult> {
-  const providers = availableProviders();
-  if (providers.length === 0) {
-    throw new AIError(
-      "No AI provider is configured. Set GEMINI_API_KEY or GROQ_API_KEY."
-    );
-  }
+  const providers = await startCall(opts);
 
   for (const name of providers) {
     try {
@@ -194,16 +215,15 @@ export async function generateAIContent(
     }
   }
 
+  if (opts.userId) await refundAiCredit(opts.userId);
   // The reason is logged above; a provider's raw error is no use to the reader.
-  throw new AIError("The AI is unavailable right now. Please try again later.");
+  throw new AIError(UNAVAILABLE);
 }
 
-interface GenerateObjectOptions<T> {
+interface GenerateObjectOptions<T> extends Metered {
   prompt: string;
   /** Zod schema the response must satisfy. */
   schema: z.ZodType<T>;
-  /** When set, consumes one daily AI credit before calling any provider. */
-  userId?: string;
   /** Short name used in logs, e.g. "analyze" or "cover-letter". */
   label: string;
 }
@@ -224,20 +244,12 @@ interface GenerateObjectOptions<T> {
 export async function generateAIObject<T>(
   opts: GenerateObjectOptions<T>
 ): Promise<{ data: T; provider: AIProviderName }> {
-  const providers = availableProviders();
-  if (providers.length === 0) {
-    throw new AIError(
-      "No AI provider is configured. Set GEMINI_API_KEY or GROQ_API_KEY."
-    );
-  }
-
-  // Charge before any network call so a refusal is free.
-  if (opts.userId) await consumeAiCredit(opts.userId);
-
+  const providers = await startCall(opts);
   const startedAt = Date.now();
 
   let lastError: unknown;
   let calls = 0;
+  let answered = false;
 
   for (const name of providers) {
     for (let attempt = 0; attempt < 2; attempt++) {
@@ -255,6 +267,7 @@ export async function generateAIObject<T>(
       let text: string;
       try {
         text = await PROVIDERS[name].run({ prompt, jsonMode: true });
+        answered = true;
       } catch (error) {
         lastError = error;
         console.warn(
@@ -302,7 +315,8 @@ export async function generateAIObject<T>(
     })}`
   );
 
+  if (opts.userId && !answered) await refundAiCredit(opts.userId);
   throw new AIError(
-    `The AI could not produce a valid response for "${opts.label}" after ${calls} attempts. Please try again.`
+    answered ? "The AI's answer came back unusable. Please try again." : UNAVAILABLE
   );
 }

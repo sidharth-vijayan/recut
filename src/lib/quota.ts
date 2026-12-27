@@ -63,7 +63,7 @@ export async function getQuota(userId: string): Promise<QuotaStatus> {
  * call at midnight. Wrap both in an interactive transaction if that ever
  * matters.
  */
-export async function consumeAiCredit(userId: string): Promise<QuotaStatus> {
+export async function consumeAiCredit(userId: string): Promise<void> {
   const bucket = currentBucket();
 
   // Roll the counter over to today. Matches both a stale date and a fresh user
@@ -83,6 +83,12 @@ export async function consumeAiCredit(userId: string): Promise<QuotaStatus> {
   });
 
   if (claimed.count === 0) throw new QuotaError(DAILY_AI_LIMIT);
+}
 
-  return getQuota(userId);
+/** Give back a credit that bought nothing, because no provider answered. */
+export async function refundAiCredit(userId: string): Promise<void> {
+  await prisma.user.updateMany({
+    where: { id: userId, aiCallsDate: currentBucket(), aiCallsCount: { gt: 0 } },
+    data: { aiCallsCount: { decrement: 1 } },
+  });
 }

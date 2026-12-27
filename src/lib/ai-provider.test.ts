@@ -13,7 +13,9 @@ vi.mock("@google/genai", () => ({
     models = { generateContent: () => gemini(this.opts.httpOptions?.timeout) };
   },
 }));
-vi.mock("@/lib/quota", () => ({ consumeAiCredit: async () => {} }));
+const charge = vi.fn(async () => {});
+const refund = vi.fn(async () => {});
+vi.mock("@/lib/quota", () => ({ consumeAiCredit: charge, refundAiCredit: refund }));
 
 const groq = vi.fn<(init: RequestInit) => Promise<Response>>();
 vi.stubGlobal("fetch", (_url: string, init: RequestInit) => groq(init));
@@ -28,11 +30,13 @@ vi.spyOn(console, "error").mockImplementation(() => {});
 
 const { generateAIContent, generateAIObject, AIError } = await import("./ai-provider");
 const schema = z.object({ score: z.number() });
-const run = () => generateAIObject({ prompt: "p", schema, label: "test" });
+const run = (prompt = "p") => generateAIObject({ prompt, schema, label: "test", userId: "u1" });
 
 beforeEach(() => {
   gemini.mockReset();
   groq.mockReset();
+  charge.mockClear();
+  refund.mockClear();
 });
 
 describe("generateAIObject", () => {
@@ -102,8 +106,37 @@ describe("generateAIObject", () => {
   });
 });
 
+describe("credits", () => {
+  const prose = (prompt = "p") => generateAIContent({ prompt, jsonMode: false, userId: "u1" });
+
+  it("are given back when no provider answered", async () => {
+    groq.mockImplementation(async () => new Response("rate limited", { status: 429 }));
+    gemini.mockRejectedValue(new Error("503 overloaded"));
+    await expect(run()).rejects.toThrow(/unavailable/);
+    await expect(prose()).rejects.toThrow(/unavailable/);
+    expect(charge).toHaveBeenCalledTimes(2);
+    expect(refund).toHaveBeenCalledTimes(2);
+  });
+
+  it("are kept when a provider answered, even with something unusable", async () => {
+    groq.mockImplementation(async () => groqSays("not json"));
+    gemini.mockResolvedValue({ text: "not json" });
+    await expect(run()).rejects.toThrow(/unusable/);
+    expect(charge).toHaveBeenCalledTimes(1);
+    expect(refund).not.toHaveBeenCalled();
+  });
+
+  it("are not taken for a prompt that is too long to send", async () => {
+    const long = "x".repeat(100_001);
+    await expect(run(long)).rejects.toThrow(/too much text/);
+    await expect(prose(long)).rejects.toThrow(/too much text/);
+    expect(charge).not.toHaveBeenCalled();
+    expect(groq).not.toHaveBeenCalled();
+  });
+});
+
 describe("Groq responses", () => {
-  const prose = () => generateAIContent({ prompt: "p", jsonMode: false });
+  const prose = () => generateAIContent({ prompt: "p", jsonMode: false, userId: null });
 
   it("removes **bold** marks from prose but leaves code alone", async () => {
     groq.mockResolvedValueOnce(groqSays("* **Gap:** know **kwargs, x**2 and **Go**"));

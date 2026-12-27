@@ -13,10 +13,6 @@ import {
   type ResumeFeedback,
 } from "@/lib/schemas";
 
-export type { ResumeFeedback } from "@/lib/schemas";
-/** @deprecated Use `ResumeFeedback`. Kept so existing imports keep compiling. */
-export type ResumeFeedbackResult = ResumeFeedback;
-
 export interface RewriteOption {
   label: string;
   rewrite: string;
@@ -78,7 +74,7 @@ Analyze the following resume text and return ONLY a JSON object matching this ex
 }
 
 --- RESUME ---
-${resume.parsedText.substring(0, 12000)}
+${resume.parsedText}
 `;
 
     const { data } = await generateAIObject({

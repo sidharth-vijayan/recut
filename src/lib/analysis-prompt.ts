@@ -26,9 +26,9 @@ export function buildAnalysisPrompt(resumeText: string, jobDescription: string):
     }
 
     --- RESUME ---
-    ${resumeText.substring(0, 10000)}
+    ${resumeText}
 
     --- JOB DESCRIPTION ---
-    ${jobDescription.substring(0, 10000)}
+    ${jobDescription}
   `;
 }

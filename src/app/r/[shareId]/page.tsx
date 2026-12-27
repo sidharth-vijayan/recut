@@ -3,6 +3,7 @@ import Link from "next/link";
 
 import { getSharedResume } from "@/actions/tailored";
 import { BrandIcon } from "@/components/brand-icon";
+import { jobLabel } from "@/lib/utils";
 
 export const metadata = {
   title: "Resume · Recut",
@@ -31,7 +32,7 @@ export default async function SharedResumePage({
             {ownerName}
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Tailored for {jobTitle} at {company}
+            Tailored for {jobLabel(jobTitle, company)}
           </p>
         </header>
 

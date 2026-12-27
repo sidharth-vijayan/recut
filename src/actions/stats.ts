@@ -44,10 +44,8 @@ export interface AnalyticsData {
   };
   funnel: { status: ApplicationStatus; label: string; count: number }[];
   applicationsOverTime: { month: string; count: number }[];
-  matchScoreTrend: { date: string; score: number; label: string }[];
   scoreDistribution: { bucket: string; count: number }[];
   skillGaps: { skill: string; count: number }[];
-  topCompanies: { company: string; count: number }[];
 }
 
 const STATUS_LABELS: Record<ApplicationStatus, string> = {
@@ -74,17 +72,12 @@ export async function getAnalytics(): Promise<ActionResponse<AnalyticsData>> {
       prisma.application.findMany({
         where: { userId },
         orderBy: { appliedAt: "asc" },
-        select: { status: true, appliedAt: true, company: true },
+        select: { status: true, appliedAt: true },
       }),
       prisma.jobAnalysis.findMany({
         where: { userId },
         orderBy: { createdAt: "asc" },
-        select: {
-          matchScore: true,
-          createdAt: true,
-          jobTitle: true,
-          analysisData: true,
-        },
+        select: { matchScore: true, analysisData: true },
       }),
     ]);
 
@@ -117,12 +110,6 @@ export async function getAnalytics(): Promise<ActionResponse<AnalyticsData>> {
       }));
 
     // --- Match scores -------------------------------------------------------
-    const matchScoreTrend = analyses.map((a) => ({
-      date: a.createdAt.toISOString().slice(0, 10),
-      score: a.matchScore,
-      label: a.jobTitle,
-    }));
-
     const buckets = [
       { bucket: "0–39", min: 0, max: 39 },
       { bucket: "40–59", min: 40, max: 59 },
@@ -145,7 +132,7 @@ export async function getAnalytics(): Promise<ActionResponse<AnalyticsData>> {
     // --- Skill gaps ---------------------------------------------------------
     // analysisData is free-form JSON written by the model, so every access is
     // guarded rather than trusted.
-    const skillCounts = new Map<string, number>();
+    const skillCounts = new Map<string, { skill: string; count: number }>();
     for (const analysis of analyses) {
       const data = analysis.analysisData as { missingSkills?: unknown } | null;
       const missing = Array.isArray(data?.missingSkills) ? data.missingSkills : [];
@@ -153,29 +140,15 @@ export async function getAnalytics(): Promise<ActionResponse<AnalyticsData>> {
         if (typeof raw !== "string") continue;
         const skill = raw.trim();
         if (!skill) continue;
-        // Normalise case so "React"/"react" are one bar, keeping first spelling.
+        // "React" and "react" are one bar, under the first spelling seen.
         const key = skill.toLowerCase();
-        skillCounts.set(key, (skillCounts.get(key) ?? 0) + 1);
+        const seen = skillCounts.get(key) ?? { skill, count: 0 };
+        skillCounts.set(key, { ...seen, count: seen.count + 1 });
       }
     }
-    const skillGaps = [...skillCounts.entries()]
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 8)
-      .map(([skill, count]) => ({
-        skill: skill.replace(/\b\w/g, (c) => c.toUpperCase()),
-        count,
-      }));
-
-    // --- Companies ----------------------------------------------------------
-    const companyCounts = new Map<string, number>();
-    for (const app of applications) {
-      const key = app.company.trim();
-      if (key) companyCounts.set(key, (companyCounts.get(key) ?? 0) + 1);
-    }
-    const topCompanies = [...companyCounts.entries()]
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 5)
-      .map(([company, count]) => ({ company, count }));
+    const skillGaps = [...skillCounts.values()]
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 8);
 
     // --- Rates --------------------------------------------------------------
     // "Sent" excludes saved-but-not-applied rows, which would otherwise drag
@@ -200,10 +173,8 @@ export async function getAnalytics(): Promise<ActionResponse<AnalyticsData>> {
         },
         funnel,
         applicationsOverTime,
-        matchScoreTrend,
         scoreDistribution,
         skillGaps,
-        topCompanies,
       },
     };
   } catch (error) {

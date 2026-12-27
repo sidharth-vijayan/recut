@@ -6,7 +6,6 @@ import { ActionResponse } from "@/types";
 import { generateAIContent } from "@/lib/ai-provider";
 import prisma from "@/lib/prisma";
 import { requireSyncedUserId, requireWritableUserId } from "@/lib/auth";
-import { consumeAiCredit } from "@/lib/quota";
 import { toActionError } from "@/lib/errors";
 import { jobDescriptionInput, shortTextInput, uuidInput } from "@/lib/schemas";
 
@@ -67,10 +66,10 @@ export async function generateCoverLetter(
     COMPANY: ${employer}
 
     --- JOB DESCRIPTION ---
-    ${jd.substring(0, 5000)}
+    ${jd}
 
     --- CANDIDATE'S EXPERIENCE (THE VAULT) ---
-    ${vaultContext.substring(0, 8000)}
+    ${vaultContext}
 
     INSTRUCTIONS:
     - Return ONLY the cover letter text. No JSON, no markdown fences, no pleasantries like "Here is the letter".
@@ -86,9 +85,7 @@ export async function generateCoverLetter(
     - Sound confident and professional.
     `;
 
-    // Prose, not JSON, so this bypasses generateAIObject — charge explicitly.
-    await consumeAiCredit(userId);
-    const result = await generateAIContent({ prompt, jsonMode: false });
+    const result = await generateAIContent({ prompt, jsonMode: false, userId });
 
     // Signed here rather than by the model, which signs "[Your Name]" and must
     // not be given the real one: /privacy says providers never get an identity.

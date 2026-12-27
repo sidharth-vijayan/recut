@@ -9,6 +9,7 @@ import { removeResumeFiles, storagePathFromUrl } from "@/lib/storage";
 import { createClient } from "@/lib/supabase/server";
 import { getQuota, type QuotaStatus } from "@/lib/quota";
 import { toActionError } from "@/lib/errors";
+import { SITE } from "@/lib/site";
 import { z } from "zod";
 
 export interface UserProfile {
@@ -94,10 +95,11 @@ export async function updateUserProfile(
  * auth store. That is not erasure, and the privacy policy promises erasure.
  *
  * Only the service-role key can delete an auth user, and it is read here on the
- * server and never sent anywhere near the browser. A deployment without the key
- * still deletes everything else and logs what was left behind.
+ * server and never sent anywhere near the browser. Returns false when the login
+ * survived, so the person can be told instead of being signed out as if it had
+ * worked.
  */
-async function deleteAuthUser(userId: string): Promise<void> {
+async function deleteAuthUser(userId: string): Promise<boolean> {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
@@ -107,7 +109,7 @@ async function deleteAuthUser(userId: string): Promise<void> {
       userId,
       "survived account deletion and must be removed by hand."
     );
-    return;
+    return false;
   }
 
   const { createClient: createAdminClient } = await import("@supabase/supabase-js");
@@ -117,6 +119,7 @@ async function deleteAuthUser(userId: string): Promise<void> {
 
   const { error } = await admin.auth.admin.deleteUser(userId);
   if (error) console.error("[user] auth user delete failed:", error);
+  return !error;
 }
 
 /** Permanently delete the account and everything it owns. */
@@ -142,7 +145,13 @@ export async function deleteAccount(): Promise<ActionResponse> {
     // Still signed in at this point, so this runs as the owner under RLS.
     if (paths.length > 0) await removeResumeFiles(await createClient(), paths);
 
-    await deleteAuthUser(userId);
+    // Pressing the button again retries this: they can still sign in.
+    if (!(await deleteAuthUser(userId))) {
+      return {
+        success: false,
+        error: `Everything you stored is deleted, but your sign-in email could not be removed. Try again, or write to ${SITE.contactEmail} and it will be removed by hand.`,
+      };
+    }
 
     return { success: true };
   } catch (error) {
@@ -178,19 +187,8 @@ export async function exportMyData(): Promise<ActionResponse<string>> {
       data: JSON.stringify(
         {
           exportedAt: new Date().toISOString(),
-          // Everything on the profile row, not a three-field summary: this file
-          // is the answer to "give me my data".
-          profile: {
-            id: user.id,
-            email: user.email,
-            name: user.name,
-            phone: user.phone,
-            location: user.location,
-            linkedinUrl: user.linkedinUrl,
-            githubUrl: user.githubUrl,
-            websiteUrl: user.websiteUrl,
-            createdAt: user.createdAt,
-          },
+          // The whole row, not a summary: this file is the answer to "give me my data".
+          profile: user,
           resumes,
           analyses,
           applications,

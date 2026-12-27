@@ -91,7 +91,7 @@ export async function deleteResume(id: string): Promise<ActionResponse> {
     if (!resume) return { success: false, error: "Resume not found." };
 
     // Analyses cascade via the schema's onDelete rule.
-    await prisma.resume.delete({ where: { id: resume.id } });
+    await prisma.resume.delete({ where: { id: resume.id, userId } });
 
     // Remove the stored file too, so deleting a resume doesn't quietly leave
     // the PDF sitting in the bucket forever.
@@ -107,7 +107,7 @@ export async function deleteResume(id: string): Promise<ActionResponse> {
       });
       if (next) {
         await prisma.resume.update({
-          where: { id: next.id },
+          where: { id: next.id, userId },
           data: { isDefault: true },
         });
       }

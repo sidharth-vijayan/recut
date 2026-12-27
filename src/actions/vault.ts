@@ -113,8 +113,75 @@ export async function deleteVaultItem(id: string): Promise<ActionResponse<void>>
   }
 }
 
+const bulletsOf = (raw: unknown) => (Array.isArray(raw) ? (raw as string[]) : []);
+
 /** Openings that say the work was shared. */
 const SHARED_CREDIT = /^\W*(helped|assisted|contributed|supported)\b/i;
+const numbersIn = (text: string): string[] => text.match(/\d+(?:[.,]\d+)*/g) ?? [];
+
+/** Lowercase words without punctuation: "Node.js, C++" → nodejs, c++. */
+const wordsOf = (text: string) =>
+  text
+    .toLowerCase()
+    .split(/[\s,;:|/()[\]]+/)
+    .map((word) => word.replace(/[^\p{L}\p{N}+#]/gu, ""))
+    .filter(Boolean);
+
+type DraftEntry = TailoredResumeData["experiences"][number];
+type VaultRow = { id: string; type: string; title: string; bulletPoints: unknown };
+
+/**
+ * Put the Vault's own words back wherever the model retyped them.
+ *
+ * The review screen tells people to check each line against "the original", and
+ * the title is printed as it is, so neither may be the model's copy. An entry
+ * that matches nothing in the Vault is made up, and goes.
+ */
+function fromVault(entries: DraftEntry[], type: string, items: VaultRow[]): DraftEntry[] {
+  const same = (a: string, b: string) => wordsOf(a).join("") === wordsOf(b).join("");
+
+  return entries.flatMap((entry) => {
+    const item =
+      items.find((i) => i.id === entry.vaultItemId) ??
+      items.find((i) => same(i.title, entry.title));
+    if (item?.type !== type) return [];
+
+    // Uneven lists cannot be paired up, and a wrong "original" is worse than none.
+    const paired = entry.originalBullets.length === entry.tailoredBullets.length;
+    const originalBullets = paired
+      ? entry.originalBullets.map((b) => bulletsOf(item.bulletPoints).find((own) => same(own, b)) ?? "")
+      : [];
+
+    // Whatever the prompt says, the model turns "Helped maintain X" into
+    // "Maintained X", which claims the whole job, and can add a number. Keep the
+    // candidate's own line there.
+    const tailoredBullets = entry.tailoredBullets.map((line, i) => {
+      const own = originalBullets[i];
+      if (!own) return line;
+      const claimsMore = SHARED_CREDIT.test(own) && !SHARED_CREDIT.test(line);
+      const addsNumber = numbersIn(line).some((n) => !numbersIn(own).includes(n));
+      return claimsMore || addsNumber ? own : line;
+    });
+
+    return { vaultItemId: item.id, title: item.title, originalBullets, tailoredBullets };
+  });
+}
+
+/** Drop skills the Vault never names. Whole words: "Django" does not make "Go" true. */
+function skillsInVault(skills: TailoredResumeData["skills"], vaultText: string) {
+  const words = wordsOf(vaultText);
+  const join = (run: string[]) => run.join("").replace(/(?<=.{3})s$/u, ""); // "APIs" is "API"
+  // Runs of up to five words joined up, so "Node JS" still finds "Node.js".
+  const named = new Set<string>();
+  words.forEach((_, i) => {
+    for (let n = 1; n <= 5; n++) named.add(join(words.slice(i, i + n)));
+  });
+  const has = (skill: string) => skill.split(/[/,&]/).every((part) => named.has(join(wordsOf(part))));
+
+  return skills
+    .map((group) => ({ ...group, items: group.items.filter(has) }))
+    .filter((group) => group.items.length > 0);
+}
 
 // ⚡ AI Tailoring Engine
 export async function tailorVaultWithAI(
@@ -126,7 +193,6 @@ export async function tailorVaultWithAI(
 
     // 1. Fetch user's entire experience database (Vault)
     const allItems = await prisma.vaultItem.findMany({ where: { userId } });
-    const bulletsOf = (raw: unknown) => (Array.isArray(raw) ? (raw as string[]) : []);
 
     // Education skips the model entirely — see tailoredResumeSchema.education.
     const education = allItems
@@ -167,13 +233,13 @@ export async function tailorVaultWithAI(
     5. Return ONLY a JSON object matching this exact schema:
     {
       "jobTitle": string, // extracted job title
-      "company": string, // extracted company name
+      "company": string, // extracted company name, or "" if the posting does not name one
       "justification": string, // 2-sentence summary of the tailoring strategy
       "experiences": [
         {
           "vaultItemId": string, // matching VaultItem ID
           "title": string, // experience title
-          "originalBullets": string[], // original bullet points selected
+          "originalBullets": string[], // original bullet points selected, copied exactly
           "tailoredBullets": string[] // each originalBullet reworded, same order, same facts
         }
       ],
@@ -181,7 +247,7 @@ export async function tailorVaultWithAI(
       "skills": [
         {
           "category": string, // e.g. "Languages", "Frontend", "Backend", "Cloud & DevOps"
-          "items": string[] // relevant technical skill keywords present in the Vault that match the JD
+          "items": string[] // relevant technical skill keywords present in the Vault that match the JD, spelled as in the Vault
         }
       ]
     }
@@ -190,7 +256,7 @@ export async function tailorVaultWithAI(
     ${vaultString}
 
     --- JOB DESCRIPTION ---
-    ${jd.substring(0, 10000)}
+    ${jd}
     `;
 
     const { data: aiData } = await generateAIObject({
@@ -199,16 +265,21 @@ export async function tailorVaultWithAI(
       userId,
       label: "tailor",
     });
-    // The model turns "Helped maintain X" into "Maintained X" whatever the prompt
-    // says, which claims the whole job. Keep the candidate's own line there.
-    for (const { originalBullets, tailoredBullets } of [...aiData.experiences, ...aiData.projects]) {
-      // Uneven lists cannot be paired up; replacing by position would lose a bullet.
-      if (originalBullets.length !== tailoredBullets.length) continue;
-      originalBullets.forEach((line, i) => {
-        if (SHARED_CREDIT.test(line) && !SHARED_CREDIT.test(tailoredBullets[i])) tailoredBullets[i] = line;
-      });
+
+    const picked = [...aiData.experiences, ...aiData.projects];
+    const data: TailoredResumeData = {
+      ...aiData,
+      experiences: fromVault(picked, "experience", vaultItems),
+      projects: fromVault(picked, "project", vaultItems),
+      skills: skillsInVault(aiData.skills, vaultString),
+      education,
+    };
+    if (data.experiences.length + data.projects.length + data.skills.length === 0) {
+      return {
+        success: false,
+        error: "The AI found nothing in your Vault for this job. Try again, or add more to your Vault.",
+      };
     }
-    const data: TailoredResumeData = { ...aiData, education };
 
     // 3. Save the tailored draft to the database
     const savedDraft = await prisma.tailoredResume.create({

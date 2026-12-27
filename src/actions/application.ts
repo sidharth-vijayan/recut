@@ -8,6 +8,7 @@ import prisma from "@/lib/prisma";
 import { ActionResponse, ApplicationStatus, Application } from "@/types";
 import { requireSyncedUserId, requireWritableUserId } from "@/lib/auth";
 import { toActionError } from "@/lib/errors";
+import { formatDate, jobLabel } from "@/lib/utils";
 import { applicationInput, applicationStatusInput, uuidInput } from "@/lib/schemas";
 
 type ApplicationRow = {
@@ -57,14 +58,9 @@ async function resumeColumns(userId: string, draftId: string | null) {
   });
   if (!draft) return null;
 
-  const made = draft.createdAt.toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
   return {
     tailoredResumeId: draft.id,
-    resumeLabel: `${draft.jobTitle} at ${draft.company} · ${made}`,
+    resumeLabel: `${jobLabel(draft.jobTitle, draft.company)} · ${formatDate(draft.createdAt)}`,
     resumeSnapshot: draft.tailoredData as Prisma.InputJsonValue,
   };
 }
@@ -196,7 +192,7 @@ export async function updateApplicationDetails(
     if (count === 0) return { success: false, error: "Application not found." };
 
     const updated = await prisma.application.findUniqueOrThrow({
-      where: { id: appId },
+      where: { id: appId, userId },
       omit: withoutSnapshot,
     });
 

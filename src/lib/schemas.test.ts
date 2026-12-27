@@ -69,7 +69,8 @@ describe("AI output schemas (lenient)", () => {
     expect(result.skills).toEqual([]);
     // Drafts saved before Education existed must still open and export.
     expect(result.education).toEqual([]);
-    expect(result.company).toBe("Target Company");
+    // Printed in the exported file name, so never a stand-in.
+    expect(result.company).toBe("");
   });
 });
 

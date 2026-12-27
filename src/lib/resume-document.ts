@@ -35,6 +35,21 @@ export interface ResumeContact {
  * Fields we do not have are omitted instead.
  */
 
+/** Run `fix` over every piece of text a resume prints. It all comes from these two objects. */
+function cleaned(
+  data: TailoredResumeData,
+  contact: ResumeContact,
+  fix: (text: string) => string
+): [TailoredResumeData, ResumeContact] {
+  return JSON.parse(JSON.stringify([data, contact]), (_key, value) =>
+    typeof value === "string" ? fix(value) : value
+  );
+}
+
+/** Text pasted out of a PDF carries invisible control characters, and one is enough for Word to call the file corrupt. */
+const withoutControls = (text: string) =>
+  text.replace(/[\f\v]/g, " ").replace(/[^\P{Cc}\n\t]|[\ufffe\uffff]/gu, "");
+
 /** The contact line, skipping anything the user hasn't filled in. */
 function contactLine(contact: ResumeContact): string {
   return [
@@ -102,9 +117,10 @@ function buildModel(data: TailoredResumeData) {
 const FONT = "Calibri";
 
 export async function buildResumeDocx(
-  data: TailoredResumeData,
-  contact: ResumeContact
+  rawData: TailoredResumeData,
+  rawContact: ResumeContact
 ): Promise<Buffer> {
+  const [data, contact] = cleaned(rawData, rawContact, withoutControls);
   const children: Paragraph[] = [];
 
   children.push(
@@ -221,7 +237,7 @@ const PDF_SWAPS: Record<string, string> = {
  * needs them; the Word file already keeps every character.
  */
 function pdfSafe(text: string): string {
-  return text
+  return withoutControls(text)
     .normalize("NFC")
     .replace(/\p{Cf}|\ufe0f/gu, "") // zero-width characters, soft hyphens
     .replace(/[^\S\n]/g, " ") // every kind of space, no-break ones included
@@ -239,12 +255,7 @@ export function buildResumePdf(
   rawData: TailoredResumeData,
   rawContact: ResumeContact
 ): Buffer {
-  // Everything the PDF prints comes from these two objects.
-  const [data, contact]: [TailoredResumeData, ResumeContact] = JSON.parse(
-    JSON.stringify([rawData, rawContact]),
-    (_key, value) => (typeof value === "string" ? pdfSafe(value) : value)
-  );
-
+  const [data, contact] = cleaned(rawData, rawContact, pdfSafe);
   const doc = new jsPDF({ unit: "mm", format: "a4" });
   let y = PAGE.margin;
 
@@ -312,20 +323,23 @@ export function buildResumePdf(
       const label = `${group.category}: `;
       doc.setFont("helvetica", "bold");
       const labelWidth = doc.getTextWidth(label);
+      // A long label leaves no room beside it, so its items start underneath.
+      const beside = labelWidth < CONTENT_WIDTH / 2;
+      const labelLines = beside ? [label] : doc.splitTextToSize(label, CONTENT_WIDTH);
+      const indent = beside ? labelWidth : 0;
+      const drop = beside ? 0 : labelLines.length * 4.5;
 
       // Wrap the item list against the space left after the bold label, then
       // indent continuation lines to align under the first item.
       doc.setFont("helvetica", "normal");
-      const lines = doc.splitTextToSize(
-        group.items.join(", "),
-        CONTENT_WIDTH - labelWidth
-      );
+      const lines = doc.splitTextToSize(group.items.join(", "), CONTENT_WIDTH - indent);
 
-      ensureSpace(lines.length * 4.5 + 2);
+      ensureSpace(drop + lines.length * 4.5 + 2);
       doc.setFont("helvetica", "bold");
-      doc.text(label, PAGE.margin, y);
+      doc.text(labelLines, PAGE.margin, y);
+      y += drop;
       doc.setFont("helvetica", "normal");
-      doc.text(lines, PAGE.margin + labelWidth, y);
+      doc.text(lines, PAGE.margin + indent, y);
       y += lines.length * 4.5 + 1;
     }
   }

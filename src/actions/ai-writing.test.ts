@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /** Chat, cover letters and tailoring against a fake model that records what it was sent. */
-const model = vi.fn<(o: { prompt: string }) => Promise<{ text: string }>>(async () => ({ text: "An answer." }));
+const model = vi.fn<(o: { prompt: string; userId: string | null }) => Promise<{ text: string }>>(async () => ({
+  text: "An answer.",
+}));
 const draft = vi.fn();
-const charge = vi.fn(async () => {});
 let vault: object[] = [];
 
 vi.mock("server-only", () => ({}));
@@ -13,7 +14,7 @@ vi.mock("@/lib/ai-provider", () => ({
   generateAIContent: model,
   generateAIObject: draft,
 }));
-vi.mock("@/lib/quota", () => ({ QuotaError: class extends Error {}, consumeAiCredit: charge }));
+vi.mock("@/lib/quota", () => ({ QuotaError: class extends Error {} }));
 vi.mock("@/lib/auth", () => ({
   AuthError: class extends Error {},
   DemoError: class extends Error {},
@@ -39,7 +40,6 @@ const jd = "Build and test payment APIs in Node.js with a small backend team in 
 
 beforeEach(() => {
   model.mockClear();
-  charge.mockClear();
   vault = [{ type: "project", title: "Attendance app", bulletPoints: ["Built it in Flask"] }];
 });
 
@@ -57,6 +57,7 @@ describe("chat", () => {
     const last = model.mock.calls.at(-1)![0].prompt;
     expect(last).toContain("Reply number 12.");
     expect(last).not.toContain("Question number 8?");
+    expect(model.mock.calls.every(([call]) => call.userId === "u1")).toBe(true);
   });
 });
 
@@ -69,33 +70,74 @@ describe("cover letters", () => {
       });
     }
     expect(model.mock.calls[0][0].prompt).not.toContain("Asha Rao");
+    expect(model.mock.calls[0][0].userId).toBe("u1");
   });
 
-  it("are refused for an empty Vault, before anything is charged", async () => {
+  it("are refused for an empty Vault, before anything is sent or charged", async () => {
     vault = [];
     expect(await generateCoverLetter("SDE", "Acme", jd)).toMatchObject({ success: false });
-    expect(charge).not.toHaveBeenCalled();
     expect(model).not.toHaveBeenCalled();
   });
 });
 
 describe("tailoring", () => {
-  it("never turns shared work into sole credit", async () => {
-    const entry = {
-      originalBullets: ["Helped maintain the website", "Assisted staff with bugs", "Fixed bugs"],
-      tailoredBullets: ["Maintained website", "Supported staff by fixing bugs", "Resolved bugs"],
-    };
-    const uneven = {
-      originalBullets: ["Helped maintain the website", "Built an attendance app"],
-      tailoredBullets: ["Built a Flask attendance app"],
-    };
-    draft.mockResolvedValueOnce({ data: { experiences: [entry], projects: [uneven], skills: [] } });
-    const res = await tailorVaultWithAI(jd);
-    expect(res.data?.projects[0].tailoredBullets).toEqual(["Built a Flask attendance app"]);
-    expect(res.data?.experiences[0].tailoredBullets).toEqual([
+  const job = { id: "a", type: "experience", title: "Intern, Acme (2025)" };
+
+  it("never turns shared work into sole credit, or adds a number", async () => {
+    const originalBullets = ["Helped maintain the website", "Assisted staff with bugs", "Fixed bugs", "Cut load time"];
+    vault = [{ ...job, bulletPoints: originalBullets }];
+    const tailoredBullets = ["Maintained website", "Supported staff by fixing bugs", "Resolved bugs", "Cut load time by 40%"];
+    draft.mockResolvedValueOnce({
+      data: { experiences: [{ vaultItemId: "a", title: "", originalBullets, tailoredBullets }], projects: [], skills: [] },
+    });
+    expect((await tailorVaultWithAI(jd)).data?.experiences[0].tailoredBullets).toEqual([
       "Helped maintain the website",
       "Supported staff by fixing bugs",
       "Resolved bugs",
+      "Cut load time",
+    ]);
+  });
+
+  it("shows the Vault's own titles, bullets and skills, never the model's version of them", async () => {
+    vault = [
+      { ...job, bulletPoints: ["Cut load time by 40%", "Built it in Django"] },
+      { id: "b", type: "project", title: "Attendance app", bulletPoints: ["Won a prize", "Used daily"] },
+      { id: "c", type: "skill", title: "Languages", bulletPoints: ["Python, Node.js, C++, CI/CD, REST APIs"] },
+    ];
+    draft.mockResolvedValueOnce({
+      data: {
+        experiences: [
+          {
+            vaultItemId: "a",
+            title: "Senior Engineer, Acme (2021 - 2025)",
+            originalBullets: ["Cut load time by 90%", "Built it  in Django."],
+            tailoredBullets: ["Cut load time by 90%", "Built a Django app"],
+          },
+          { vaultItemId: "z", title: "CTO, Google", originalBullets: ["Ran it"], tailoredBullets: ["Ran it"] },
+          // Filed under the wrong heading, id lost, and lists that cannot be paired up.
+          { vaultItemId: "", title: "attendance app", originalBullets: ["Won a prize", "Used daily"], tailoredBullets: ["Won a prize"] },
+        ],
+        projects: [],
+        skills: [
+          { category: "Languages", items: ["Python", "Node JS", "C++", "CI/CD", "REST API", "Go", "Java", "Kubernetes"] },
+          { category: "Cloud", items: ["AWS"] },
+        ],
+      },
+    });
+    const { data } = await tailorVaultWithAI(jd);
+    expect(data?.experiences).toEqual([
+      {
+        vaultItemId: "a",
+        title: "Intern, Acme (2025)",
+        originalBullets: ["", "Built it in Django"],
+        tailoredBullets: ["Cut load time by 90%", "Built a Django app"],
+      },
+    ]);
+    expect(data?.projects).toEqual([
+      { vaultItemId: "b", title: "Attendance app", originalBullets: [], tailoredBullets: ["Won a prize"] },
+    ]);
+    expect(data?.skills).toEqual([
+      { category: "Languages", items: ["Python", "Node JS", "C++", "CI/CD", "REST API"] },
     ]);
   });
 });

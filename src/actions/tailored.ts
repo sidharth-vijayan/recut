@@ -89,13 +89,14 @@ export async function setTailoredResumeShared(
     });
     if (!draft) return { success: false, error: "Draft not found." };
 
-    // Re-publishing keeps the existing link so previously shared URLs survive.
+    // Sharing a draft that is already shared keeps its link. Un-sharing ends the
+    // link for good: sharing again makes a new one.
     const shareId = shared
       ? (draft.shareId ?? crypto.randomBytes(16).toString("hex"))
       : null;
 
     await prisma.tailoredResume.update({
-      where: { id: draft.id },
+      where: { id: draft.id, userId },
       data: { shareId },
     });
 
@@ -118,7 +119,7 @@ export async function getSharedResume(shareId: string): Promise<{
 
   const draft = await prisma.tailoredResume.findUnique({
     where: { shareId },
-    include: { user: { select: { name: true, email: true } } },
+    include: { user: { select: { name: true } } },
   });
   if (!draft) return null;
 

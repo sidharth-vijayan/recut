@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   Loader2,
   Sparkles,
@@ -13,22 +14,24 @@ import {
   Save,
   Wand2,
   ChevronDown,
-  ArrowRight,
   Shield,
   Target,
   Zap,
   TrendingUp,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { formatDate, orError } from "@/lib/utils";
+import type { ResumeFeedback } from "@/lib/schemas";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   getResumeFeedback,
   rewriteBulletPoint,
-  type ResumeFeedbackResult,
   type RewriteOption,
 } from "@/actions/improve";
 import { saveVaultItem } from "@/actions/vault";
 import { toast } from "@/lib/store/toast";
+
+type VaultType = "experience" | "project";
 
 interface Resume {
   id: string;
@@ -45,9 +48,10 @@ interface ImproveClientProps {
 // ─────────────────────────────────────────────────────────────────────────────
 
 export function ImproveClient({ initialResumes }: ImproveClientProps) {
+  const router = useRouter();
   const [selectedResumeId, setSelectedResumeId] = useState<string>("");
   const [isAnalyzing, setIsAnalyzing] = useState(false);
-  const [feedback, setFeedback] = useState<ResumeFeedbackResult | null>(null);
+  const [feedback, setFeedback] = useState<ResumeFeedback | null>(null);
   const [dropdownOpen, setDropdownOpen] = useState(false);
 
   // Bullet rewriter state
@@ -68,27 +72,21 @@ export function ImproveClient({ initialResumes }: ImproveClientProps) {
     setIsAnalyzing(true);
     setFeedback(null);
 
-    try {
-      const res = await getResumeFeedback(selectedResumeId);
-      if (res.success && res.data) {
-        setFeedback(res.data);
-        toast("Analysis Complete", {
-          description: `Your resume scored ${res.data.overallScore}/100`,
-          type: "success",
-        });
-      } else {
-        toast("Analysis Failed", {
-          description: res.error || "Something went wrong.",
-          type: "error",
-        });
-      }
-    } catch {
-      toast("Error", {
-        description: "An unexpected error occurred.",
+    const res = await orError(getResumeFeedback(selectedResumeId));
+    setIsAnalyzing(false);
+
+    if (res.success && res.data) {
+      setFeedback(res.data);
+      router.refresh();
+      toast("Analysis Complete", {
+        description: `Your resume scored ${res.data.overallScore}/100`,
+        type: "success",
+      });
+    } else {
+      toast("Analysis Failed", {
+        description: res.error || "Something went wrong.",
         type: "error",
       });
-    } finally {
-      setIsAnalyzing(false);
     }
   };
 
@@ -97,36 +95,39 @@ export function ImproveClient({ initialResumes }: ImproveClientProps) {
     setIsRewriting(true);
     setRewriteResults(null);
 
-    try {
-      const res = await rewriteBulletPoint(bulletInput.trim(), bulletContext.trim() || undefined);
-      if (res.success && res.data) {
-        setRewriteResults(res.data);
-        toast("Rewrites Generated", {
-          description: "4 alternative versions ready for review.",
-          type: "success",
-        });
-      } else {
-        toast("Rewrite Failed", {
-          description: res.error || "Something went wrong.",
-          type: "error",
-        });
-      }
-    } catch {
-      toast("Error", {
-        description: "An unexpected error occurred.",
+    const res = await orError(
+      rewriteBulletPoint(bulletInput.trim(), bulletContext.trim() || undefined)
+    );
+    setIsRewriting(false);
+
+    if (res.success && res.data) {
+      setRewriteResults(res.data);
+      router.refresh();
+      toast("Rewrites ready", {
+        description: "Check that each one says only what you did.",
+        type: "success",
+      });
+    } else {
+      toast("Rewrite Failed", {
+        description: res.error || "Something went wrong.",
         type: "error",
       });
-    } finally {
-      setIsRewriting(false);
     }
   };
 
   const handleCopy = async (text: string) => {
-    await navigator.clipboard.writeText(text);
-    toast("Copied!", { description: "Bullet point copied to clipboard.", type: "success" });
+    try {
+      await navigator.clipboard.writeText(text);
+      toast("Copied!", { description: "Bullet point copied to clipboard.", type: "success" });
+    } catch {
+      toast("Couldn't copy", {
+        description: "Select the text and copy it manually.",
+        type: "error",
+      });
+    }
   };
 
-  const handleSaveToVault = async (rewrite: string, index: number) => {
+  const handleSaveToVault = async (rewrite: string, index: number, type: VaultType) => {
     if (!vaultTitle.trim()) {
       toast("Title Required", {
         description: "Please enter a title for the Vault item.",
@@ -135,25 +136,21 @@ export function ImproveClient({ initialResumes }: ImproveClientProps) {
       return;
     }
     setSavingIndex(index);
-    try {
-      const res = await saveVaultItem(undefined, "experience", vaultTitle.trim(), [rewrite]);
-      if (res.success) {
-        toast("Saved to Vault!", {
-          description: `"${vaultTitle}" added to your Vault.`,
-          type: "success",
-        });
-        setShowVaultDialog(null);
-        setVaultTitle("");
-      } else {
-        toast("Save Failed", {
-          description: res.error || "Could not save to Vault.",
-          type: "error",
-        });
-      }
-    } catch {
-      toast("Error", { description: "An unexpected error occurred.", type: "error" });
-    } finally {
-      setSavingIndex(null);
+    const res = await orError(saveVaultItem(undefined, type, vaultTitle.trim(), [rewrite]));
+    setSavingIndex(null);
+
+    if (res.success) {
+      toast("Saved to Vault!", {
+        description: `"${vaultTitle}" added to your Vault.`,
+        type: "success",
+      });
+      setShowVaultDialog(null);
+      setVaultTitle("");
+    } else {
+      toast("Save Failed", {
+        description: res.error || "Could not save to Vault.",
+        type: "error",
+      });
     }
   };
 
@@ -223,6 +220,27 @@ export function ImproveClient({ initialResumes }: ImproveClientProps) {
     <Target key="c" className="h-4 w-4" />,
     <Shield key="t" className="h-4 w-4" />,
   ];
+
+  // Always available: under the feedback, and under the resume picker.
+  const rewriter = (
+    <BulletRewriterSection
+      bulletInput={bulletInput}
+      setBulletInput={setBulletInput}
+      bulletContext={bulletContext}
+      setBulletContext={setBulletContext}
+      isRewriting={isRewriting}
+      handleRewrite={handleRewrite}
+      rewriteResults={rewriteResults}
+      rewriteIcons={rewriteIcons}
+      handleCopy={handleCopy}
+      showVaultDialog={showVaultDialog}
+      setShowVaultDialog={setShowVaultDialog}
+      vaultTitle={vaultTitle}
+      setVaultTitle={setVaultTitle}
+      handleSaveToVault={handleSaveToVault}
+      savingIndex={savingIndex}
+    />
+  );
 
   // ─────────────────────────────────────────────────────────────────────────
   // Loading skeleton
@@ -459,7 +477,10 @@ export function ImproveClient({ initialResumes }: ImproveClientProps) {
                     <Button
                       variant="ghost"
                       size="sm"
-                      onClick={() => setBulletInput(critique.originalBullet)}
+                      onClick={() => {
+                        setBulletInput(critique.originalBullet);
+                        document.getElementById("improve-bullet")?.focus();
+                      }}
                     >
                       <Wand2 className="h-3.5 w-3.5 mr-1" />
                       Open in Rewriter
@@ -471,24 +492,7 @@ export function ImproveClient({ initialResumes }: ImproveClientProps) {
           </div>
         )}
 
-        {/* Bullet Point Rewriter Section */}
-        <BulletRewriterSection
-          bulletInput={bulletInput}
-          setBulletInput={setBulletInput}
-          bulletContext={bulletContext}
-          setBulletContext={setBulletContext}
-          isRewriting={isRewriting}
-          handleRewrite={handleRewrite}
-          rewriteResults={rewriteResults}
-          rewriteIcons={rewriteIcons}
-          handleCopy={handleCopy}
-          showVaultDialog={showVaultDialog}
-          setShowVaultDialog={setShowVaultDialog}
-          vaultTitle={vaultTitle}
-          setVaultTitle={setVaultTitle}
-          handleSaveToVault={handleSaveToVault}
-          savingIndex={savingIndex}
-        />
+        {rewriter}
       </div>
     );
   }
@@ -551,11 +555,7 @@ export function ImproveClient({ initialResumes }: ImproveClientProps) {
                     <p className="font-medium truncate">{resume.originalName}</p>
                     <p className="text-xs text-muted-foreground">
                       Uploaded{" "}
-                      {new Date(resume.createdAt).toLocaleDateString("en-US", {
-                        month: "short",
-                        day: "numeric",
-                        year: "numeric",
-                      })}
+                      {formatDate(resume.createdAt)}
                     </p>
                   </div>
                   {selectedResumeId === resume.id && (
@@ -587,24 +587,7 @@ export function ImproveClient({ initialResumes }: ImproveClientProps) {
         </Button>
       </div>
 
-      {/* Bullet Point Rewriter — always available */}
-      <BulletRewriterSection
-        bulletInput={bulletInput}
-        setBulletInput={setBulletInput}
-        bulletContext={bulletContext}
-        setBulletContext={setBulletContext}
-        isRewriting={isRewriting}
-        handleRewrite={handleRewrite}
-        rewriteResults={rewriteResults}
-        rewriteIcons={rewriteIcons}
-        handleCopy={handleCopy}
-        showVaultDialog={showVaultDialog}
-        setShowVaultDialog={setShowVaultDialog}
-        vaultTitle={vaultTitle}
-        setVaultTitle={setVaultTitle}
-        handleSaveToVault={handleSaveToVault}
-        savingIndex={savingIndex}
-      />
+      {rewriter}
     </div>
   );
 }
@@ -643,9 +626,11 @@ function BulletRewriterSection({
   setShowVaultDialog: (v: number | null) => void;
   vaultTitle: string;
   setVaultTitle: (v: string) => void;
-  handleSaveToVault: (text: string, idx: number) => void;
+  handleSaveToVault: (text: string, idx: number, type: VaultType) => void;
   savingIndex: number | null;
 }) {
+  const [vaultType, setVaultType] = useState<VaultType>("experience");
+
   return (
     <div className="rounded-xl border bg-card shadow-sm overflow-hidden">
       <div className="bg-gradient-to-r from-primary/10 via-primary/5 to-transparent p-6 border-b">
@@ -726,6 +711,15 @@ function BulletRewriterSection({
                 {/* Inline vault save dialog */}
                 {showVaultDialog === i && (
                   <div className="rounded-lg border bg-card p-3 space-y-2 animate-in fade-in duration-200">
+                    <select
+                      aria-label="Save as"
+                      value={vaultType}
+                      onChange={(e) => setVaultType(e.target.value as VaultType)}
+                      className="flex h-8 w-full rounded-md border border-input bg-popover px-2 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                    >
+                      <option value="experience">Work experience</option>
+                      <option value="project">Project</option>
+                    </select>
                     <label htmlFor={`vault-title-${i}`} className="text-xs font-medium text-foreground">
                       Vault Item Title
                     </label>
@@ -737,13 +731,13 @@ function BulletRewriterSection({
                       value={vaultTitle}
                       onChange={(e) => setVaultTitle(e.target.value)}
                       onKeyDown={(e) => {
-                        if (e.key === "Enter") handleSaveToVault(option.rewrite, i);
+                        if (e.key === "Enter") handleSaveToVault(option.rewrite, i, vaultType);
                       }}
                     />
                     <div className="flex gap-2">
                       <Button
                         size="sm"
-                        onClick={() => handleSaveToVault(option.rewrite, i)}
+                        onClick={() => handleSaveToVault(option.rewrite, i, vaultType)}
                         disabled={savingIndex === i}
                       >
                         {savingIndex === i ? (

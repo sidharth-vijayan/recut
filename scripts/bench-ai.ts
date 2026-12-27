@@ -6,8 +6,8 @@
  * percentiles and how often each recovery path fired. It reads the `[ai]`
  * record that pipeline already logs, so it measures the app, not a copy.
  *
- * COSTS REAL PROVIDER QUOTA. No userId is passed, so the app's own daily
- * limit is untouched, but every run is a real Gemini/Groq request.
+ * COSTS REAL PROVIDER QUOTA. userId is null, so the app's own daily limit is
+ * untouched, but every run is a real Gemini/Groq request.
  *
  *   BENCH_RUNS=50     number of calls (default 50)
  *   BENCH_GAP_MS=4000 pause between calls, to stay under free-tier rate limits
@@ -85,6 +85,7 @@ test("AI pipeline benchmark", { timeout: 0 }, async () => {
         prompt: buildAnalysisPrompt(RESUME, jd),
         schema: analysisSchema,
         label: "bench-analyze",
+        userId: null,
       });
     } catch {
       // Exhausted calls are already recorded as ok:false by the pipeline.

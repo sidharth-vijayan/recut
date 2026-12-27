@@ -12,6 +12,7 @@ import {
   Briefcase,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { orError } from "@/lib/utils";
 import { analyzeResumeWithAI } from "@/actions/analyze";
 import type { Analysis } from "@/lib/schemas";
 import { ResumeEditor } from "@/components/dashboard/resume-editor";
@@ -33,7 +34,7 @@ export function JobAnalyzer({ resumeText: initialResumeText, resumeId, onReset }
   const [resumeText, setResumeText] = useState(initialResumeText);
   const [jobDescription, setJobDescription] = useState("");
   const [isAnalyzing, setIsAnalyzing] = useState(false);
-  const [results, setResults] = useState<(Analysis & { id: string }) | null>(null);
+  const [results, setResults] = useState<Analysis | null>(null);
   const [error, setError] = useState("");
   const [isEditing, setIsEditing] = useState(false);
   const [showTrackModal, setShowTrackModal] = useState(false);
@@ -47,42 +48,36 @@ export function JobAnalyzer({ resumeText: initialResumeText, resumeId, onReset }
     setIsAnalyzing(true);
     setError("");
 
-    try {
-      const response = await analyzeResumeWithAI(resumeId, jobDescription, overrideResumeText);
-      if (response.success && response.data) {
-        setResults(response.data);
-        // Re-run the server layout so the header's remaining-quota chip
-        // reflects the credit this analysis just spent.
-        router.refresh();
-        toast("Analysis Complete", {
-          description: `Your match score is ${response.data.matchScore}%`,
-          type: "success",
-        });
-      } else {
-        setError(response.error || "Failed to analyze");
-        toast("Analysis Failed", {
-          description: response.error || "Failed to analyze",
-          type: "error",
-        });
-      }
-    } catch (err) {
-      setError("An unexpected error occurred");
-      toast("Error", {
-        description: "An unexpected error occurred during analysis.",
-        type: "error",
+    const response = await orError(
+      analyzeResumeWithAI(resumeId, jobDescription, overrideResumeText)
+    );
+    setIsAnalyzing(false);
+
+    if (response.success && response.data) {
+      setResults(response.data);
+      // Re-run the server layout so the header's remaining-quota chip
+      // reflects the credit this analysis just spent.
+      router.refresh();
+      toast("Analysis Complete", {
+        description: `Your match score is ${response.data.matchScore}%`,
+        type: "success",
       });
-    } finally {
-      setIsAnalyzing(false);
+    } else {
+      const description = response.error || "Failed to analyze";
+      setError(description);
+      toast("Analysis Failed", { description, type: "error" });
     }
   };
 
   const handleEditorSave = async (updatedText: string) => {
     setResumeText(updatedText);
     setIsEditing(false);
-    
-    toast("Saving updates...", { description: "Updating your resume in the database." });
-    await updateResumeText(resumeId, updatedText);
-    
+
+    const saved = await orError(updateResumeText(resumeId, updatedText));
+    if (!saved.success) {
+      toast("Your edit wasn't saved", { description: saved.error, type: "error" });
+    }
+
     handleAnalyze(updatedText);
   };
 
@@ -166,7 +161,7 @@ export function JobAnalyzer({ resumeText: initialResumeText, resumeId, onReset }
       <div className="w-full max-w-4xl mx-auto mt-4 space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
         <div className="flex items-center justify-between flex-wrap gap-3">
           <Button variant="ghost" onClick={() => setResults(null)}>
-            <ArrowLeft className="mr-2 h-4 w-4" /> Back to Editor
+            <ArrowLeft className="mr-2 h-4 w-4" /> Back to the job description
           </Button>
           <div className="flex items-center gap-2 flex-wrap">
             <Button onClick={() => setShowTrackModal(true)}>
@@ -188,6 +183,8 @@ export function JobAnalyzer({ resumeText: initialResumeText, resumeId, onReset }
             onClose={() => setShowTrackModal(false)}
             prefill={{
               jobTitle: results.jobTitle,
+              // The model answers "Unknown" when the posting names no company.
+              company: /^unknown/i.test(results.company) ? "" : results.company,
               matchScore: results.matchScore,
               jobDescription: jobDescription,
             }}
@@ -214,8 +211,8 @@ export function JobAnalyzer({ resumeText: initialResumeText, resumeId, onReset }
                     dataKey="value"
                     stroke="none"
                   >
-                    <Cell fill="hsl(var(--primary))" />
-                    <Cell fill="hsl(var(--muted))" />
+                    <Cell fill="var(--primary)" />
+                    <Cell fill="var(--muted)" />
                   </Pie>
                   <Tooltip />
                 </PieChart>
@@ -267,7 +264,7 @@ export function JobAnalyzer({ resumeText: initialResumeText, resumeId, onReset }
                   key={skill}
                   className="inline-flex items-center rounded-full bg-destructive/10 px-3 py-1 text-sm font-medium text-destructive cursor-pointer hover:bg-destructive/20 transition-colors"
                   onClick={() => setIsEditing(true)}
-                  title="Click to edit resume & add this skill"
+                  title="Click to edit your resume and add this skill, if you have it"
                 >
                   {skill}
                 </span>
@@ -304,19 +301,9 @@ export function JobAnalyzer({ resumeText: initialResumeText, resumeId, onReset }
   // Initial JD input view
   return (
     <div className="w-full max-w-3xl mx-auto mt-8 bg-card rounded-xl border p-6 shadow-sm">
-      <div className="flex items-center justify-between mb-4">
-        <label htmlFor="analyzer-jd" className="text-sm font-medium leading-none">
-          Paste the Job Description
-        </label>
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={onReset}
-          className="text-muted-foreground hover:text-foreground"
-        >
-          Cancel
-        </Button>
-      </div>
+      <label htmlFor="analyzer-jd" className="mb-4 block text-sm font-medium leading-none">
+        Paste the Job Description
+      </label>
 
       <div className="mb-3">
         <JdUrlImport onImport={setJobDescription} />

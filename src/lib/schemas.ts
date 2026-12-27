@@ -113,7 +113,6 @@ export const bulletRewritesSchema = z.object({
     )
     .min(1),
 });
-export type BulletRewrites = z.infer<typeof bulletRewritesSchema>;
 
 // ---------------------------------------------------------------------------
 // AI output — tailored resume
@@ -127,8 +126,9 @@ const tailoredEntrySchema = z.object({
 });
 
 export const tailoredResumeSchema = z.object({
-  jobTitle: z.string().default("Tailored Position"),
-  company: z.string().default("Target Company"),
+  jobTitle: z.string().default("Tailored resume"),
+  // Printed in the file name an employer sees, so never a stand-in name.
+  company: z.string().default(""),
   justification: z.string().default(""),
   experiences: z.array(tailoredEntrySchema).default([]),
   projects: z.array(tailoredEntrySchema).default([]),
@@ -167,7 +167,6 @@ export const interviewQuestionsSchema = z.object({
     )
     .min(1),
 });
-export type InterviewQuestions = z.infer<typeof interviewQuestionsSchema>;
 
 export const answerFeedbackSchema = z.object({
   score: score,
@@ -182,15 +181,23 @@ export type AnswerFeedback = z.infer<typeof answerFeedbackSchema>;
 // User input — trust boundary. Strict.
 // ---------------------------------------------------------------------------
 
-/** Caps mirror the substring() limits the prompts already apply. */
 export const jobDescriptionInput = z
   .string()
   .trim()
   .min(50, "That job description looks too short — paste the full posting.")
   .max(20000, "That job description is too long. Trim it to the essentials.");
 
-export const shortTextInput = z.string().trim().min(1).max(200);
-export const optionalShortText = z.string().trim().max(200).optional().or(z.literal(""));
+export const shortTextInput = z
+  .string()
+  .trim()
+  .min(1, "Fill in every required field.")
+  .max(200, "Keep titles and names under 200 characters.");
+export const optionalShortText = z
+  .string()
+  .trim()
+  .max(200, "Keep the context under 200 characters.")
+  .optional()
+  .or(z.literal(""));
 
 export const bulletInput = z
   .string()
@@ -203,7 +210,7 @@ export const vaultItemInput = z.object({
   type: z.enum(["experience", "project", "skill", "education"]),
   title: shortTextInput,
   bulletPoints: z
-    .array(z.string().trim().max(2000))
+    .array(z.string().trim().max(2000, "Keep each bullet point under 2,000 characters."))
     .max(30, "That's too many bullet points for one item.")
     .transform((list) => list.filter((b) => b.length > 0)),
 });
@@ -222,8 +229,13 @@ export const applicationInput = z.object({
   company: shortTextInput,
   status: applicationStatusInput,
   matchScore: z.coerce.number().int().min(0).max(100).optional().nullable(),
-  jobDescription: z.string().trim().max(20000).optional().nullable(),
-  notes: z.string().trim().max(5000).optional().nullable(),
+  jobDescription: z
+    .string()
+    .trim()
+    .max(20000, "That job description is too long. Trim it to the essentials.")
+    .optional()
+    .nullable(),
+  notes: z.string().trim().max(5000, "Keep the notes under 5,000 characters.").optional().nullable(),
   appliedAt: z.string().optional(),
   // null detaches the resume; undefined leaves it as it is.
   tailoredResumeId: z.string().uuid().nullable().optional(),

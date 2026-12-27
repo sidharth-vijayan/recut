@@ -4,7 +4,7 @@ import { ActionResponse } from "@/types";
 import { generateAIObject } from "@/lib/ai-provider";
 import { buildAnalysisPrompt } from "@/lib/analysis-prompt";
 import prisma from "@/lib/prisma";
-import { requireSyncedUserId } from "@/lib/auth";
+import { requireUserProfile } from "@/lib/auth";
 import { toActionError } from "@/lib/errors";
 import { analysisSchema, jobDescriptionInput, type Analysis } from "@/lib/schemas";
 
@@ -12,9 +12,9 @@ export async function analyzeResumeWithAI(
   resumeId: string,
   jobDescription: string,
   overrideResumeText?: string
-): Promise<ActionResponse<Analysis & { id: string }>> {
+): Promise<ActionResponse<Analysis>> {
   try {
-    const userId = await requireSyncedUserId();
+    const { id: userId, isDemo } = await requireUserProfile();
     const jd = jobDescriptionInput.parse(jobDescription);
 
     let resumeText = overrideResumeText;
@@ -45,20 +45,22 @@ export async function analyzeResumeWithAI(
       label: "analyze",
     });
 
-    const saved = await prisma.jobAnalysis.create({
-      data: {
-        userId,
-        resumeId: resume.id,
-        jobTitle: data.jobTitle,
-        company: data.company,
-        jobDescription: jd,
-        matchScore: data.matchScore,
-        analysisData: data,
-      },
-      select: { id: true },
-    });
+    // Demo visitors share one account: saving would show each of them the others' jobs.
+    if (!isDemo) {
+      await prisma.jobAnalysis.create({
+        data: {
+          userId,
+          resumeId: resume.id,
+          jobTitle: data.jobTitle,
+          company: data.company,
+          jobDescription: jd,
+          matchScore: data.matchScore,
+          analysisData: data,
+        },
+      });
+    }
 
-    return { success: true, data: { ...data, id: saved.id } };
+    return { success: true, data };
   } catch (error) {
     return toActionError(error, "The analysis failed. Please try again.");
   }
