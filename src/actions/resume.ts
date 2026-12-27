@@ -36,7 +36,8 @@ async function extractText(buffer: Buffer, isPdf: boolean): Promise<string> {
   const { PDFParse } = await import("pdf-parse");
   const parser = new PDFParse({ data: new Uint8Array(buffer) });
   try {
-    return (await parser.getText()).text;
+    // By default every page ends in "-- 1 of 2 --", so a scan never looked empty.
+    return (await parser.getText({ pageJoiner: "" })).text;
   } finally {
     // Always release the parser, including when getText throws, or the
     // worker leaks for the lifetime of the server process.

@@ -224,7 +224,11 @@ export async function tailorVaultWithAI(
     const jd = jobDescriptionInput.parse(jobDescription);
 
     // 1. Fetch user's entire experience database (Vault)
-    const allItems = await prisma.vaultItem.findMany({ where: { userId } });
+    // The order the Vault page shows. Education is printed in it as it comes.
+    const allItems = await prisma.vaultItem.findMany({
+      where: { userId },
+      orderBy: { createdAt: "desc" },
+    });
 
     // Education skips the model entirely — see tailoredResumeSchema.education.
     const education = allItems
