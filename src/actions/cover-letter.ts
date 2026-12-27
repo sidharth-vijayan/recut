@@ -3,11 +3,17 @@
 import { revalidatePath } from "next/cache";
 
 import { ActionResponse } from "@/types";
-import { generateAIContent } from "@/lib/ai-provider";
+import { generateAIObject } from "@/lib/ai-provider";
 import prisma from "@/lib/prisma";
 import { requireSyncedUserId, requireWritableUserId } from "@/lib/auth";
 import { toActionError } from "@/lib/errors";
-import { jobDescriptionInput, shortTextInput, uuidInput } from "@/lib/schemas";
+import {
+  coverLetterSchema,
+  jobDescriptionInput,
+  shortTextInput,
+  uuidInput,
+} from "@/lib/schemas";
+import { letterSources, missingFromVault, sentencesFromVault } from "@/lib/vault-check";
 
 export interface SavedCoverLetter {
   id: string;
@@ -19,6 +25,10 @@ export interface SavedCoverLetter {
 
 /**
  * Generate a cover letter from the user's Vault and persist it.
+ *
+ * The model picks Vault lines and retells them; the greeting, the ask and the
+ * sign-off are ours. Left to write the whole letter it invented a detail in
+ * about half of them, so a sentence that goes beyond its own lines is dropped.
  *
  * Persisting matters: generation costs an AI credit and several seconds, and
  * before this the result lived only in component state — closing the tab threw
@@ -40,27 +50,26 @@ export async function generateCoverLetter(
       prisma.user.findUnique({ where: { id: userId }, select: { name: true } }),
     ]);
 
-    // With nothing to draw on, the model invents a career. Refuse before charging.
-    if (vaultItems.length === 0) {
+    // Checked before a credit is spent: with nothing to tell, there is no letter.
+    const { lines, names } = letterSources(vaultItems);
+    if (lines.length === 0) {
       return {
         success: false,
-        error: "Your Vault is empty. Add your experience and skills there first.",
+        error: "Add a job or project to your Vault first. The letter is written from those.",
       };
     }
 
-    const vaultContext = vaultItems
-      .map((item) => {
-        const bulletPoints = (item.bulletPoints as string[]) || [];
-        const content = Array.isArray(bulletPoints)
-          ? bulletPoints.map((bp: string) => `- ${bp}`).join("\n")
-          : "";
-        return `[${item.type.toUpperCase()}] ${item.title || "Experience"}\n${content}`;
+    const work = lines
+      .map(({ item, text }, i) => {
+        const heading = item.type === "project" ? "PROJECT" : "JOB";
+        const isNew = item !== lines[i - 1]?.item;
+        return `${isNew ? `\n${heading}: ${item.title}\n` : ""}[${i + 1}] ${text}`;
       })
-      .join("\n\n");
+      .join("\n");
 
     const prompt = `
-    You are an expert career coach and copywriter.
-    Write a highly professional, engaging, and concise cover letter for the candidate.
+    You are an expert career coach helping a candidate write a cover letter.
+    Pick what they did that matters most for this job, and tell it in the first person.
 
     JOB TITLE: ${title}
     COMPANY: ${employer}
@@ -68,31 +77,58 @@ export async function generateCoverLetter(
     --- JOB DESCRIPTION ---
     ${jd}
 
-    --- CANDIDATE'S EXPERIENCE (THE VAULT) ---
-    ${vaultContext}
+    --- WHAT THE CANDIDATE DID, IN NUMBERED LINES ---
+    ${work}
 
-    INSTRUCTIONS:
-    - Return ONLY the cover letter text. No JSON, no markdown fences, no pleasantries like "Here is the letter".
-    - Follow this shape, with a blank line between the parts, no address, date or contact block and no placeholders in square brackets. At most 200 words; a letter of 60 words is fine when the Vault has little that fits:
-      1. "Dear ${employer} Hiring Team,"
-      2. One sentence naming the role the candidate is applying for.
-      3. One paragraph telling the two or three Vault facts that matter most for this job, in full first-person sentences that follow on from each other. Say once which job or project each comes from: "As an intern at Acme, I ..." for a job, "In a project called Acme, I ..." for a project. Keep every fact and number exactly as the Vault has it, but never paste a Vault line as it is. Nothing else goes in this paragraph.
-      4. If the job asks for something the Vault does not mention, one sentence saying the candidate wants to learn it ("learn", never "deepen" or "expand").
-      5. One sentence thanking the reader. No "Sincerely" and no name: those are added later.
-    - The Vault is the only source about the candidate. Never claim a skill, tool, practice (testing, code review, security, API design), industry, number, degree or length of experience it does not mention.
-    - The job description is the only source about the company. Never say what the company does, values or is known for unless the job description says it.
-    - Never comment on the facts: no "my experience aligns with ...", "this taught me ...", "this prepared me to ...", "I enjoy ...", "I am proficient in ..." or "strong foundation in ...". The Vault does not say those things.
-    - Sound confident and professional.
+    --- TOOLS AND SKILLS THE CANDIDATE HAS (nothing here says where they were used) ---
+    ${names.join(", ") || "None listed."}
+
+    Return ONLY a JSON object matching this exact schema:
+    {
+      "facts": [ // the 4 jobs or projects that matter most for this job, best first, each one once
+        {
+          "lines": number[], // the one or two numbered lines being told, both from that job or project
+          "sentence": string // those lines retold as one full first-person sentence of at most 40 words
+        }
+      ],
+      "toLearn": string[] // up to 4 tools or technologies, spelled as the job description spells them, that it asks for and that appear nowhere above
+    }
+
+    RULES FOR EACH SENTENCE:
+    - Start with where it happened, worded differently each time: "As an intern at Acme, I ..." for a job; "In a project called Acme, I ..." or "For Acme, another project, I ..." for a project. Leave out dates, and any subtitle after a dash.
+    - Say only what its lines say. Keep every number and name exactly. Never add a tool, number, purpose, result or skill that those lines do not state, even one the candidate has.
+    - End where the lines end. No comment on the facts: no "demonstrating ...", "ensuring ..." or "which prepared me to ...".
+    - Reword it so it reads as a letter, not as a pasted resume line.
     `;
 
-    const result = await generateAIContent({ prompt, jsonMode: false, userId });
+    const { data } = await generateAIObject({
+      prompt,
+      schema: coverLetterSchema,
+      userId,
+      label: "cover letter",
+    });
 
-    // Signed here rather than by the model, which signs "[Your Name]" and must
-    // not be given the real one: /privacy says providers never get an identity.
-    const body = result.text
-      .trim()
-      .replace(/\n+(?:yours |best |kind |warm )?(?:sincerely|regards|faithfully)\b[\s\S]{0,80}$/i, "");
-    const content = `${body}\n\nSincerely,\n${profile?.name?.trim() ?? ""}`.trim();
+    const told = sentencesFromVault(data.facts, lines);
+    if (told.length === 0) {
+      return {
+        success: false,
+        error: "The AI wrote things your Vault does not say, so the letter was not kept. Please try again.",
+      };
+    }
+    const toLearn = missingFromVault(data.toLearn, jd, vaultItems);
+
+    // Signed here, not by the model, which must not be given the name: /privacy
+    // says providers never get an identity.
+    const content = [
+      `Dear ${employer} Hiring Team,`,
+      `I am applying for the ${title} position.`,
+      told.join(" "),
+      toLearn.length > 0 && `I am eager to learn ${new Intl.ListFormat("en").format(toLearn)}.`,
+      "Thank you for considering my application.",
+      `Sincerely,\n${profile?.name?.trim() ?? ""}`.trim(),
+    ]
+      .filter(Boolean)
+      .join("\n\n");
 
     const saved = await prisma.coverLetter.create({
       data: {

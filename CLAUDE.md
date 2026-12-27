@@ -54,15 +54,17 @@ fetch-then-check; never `update({ where: { id } })` alone.
 ### AI calls
 Only through `src/lib/ai-provider.ts`, never a raw provider call:
 `generateAIObject` for structured output (never bare `JSON.parse`),
-`generateAIContent` for prose (cover letter, chat). Both fail over and both
+`generateAIContent` for prose (chat). Both fail over and both
 require `userId`: a credit is taken before the call and given back if no provider
 answers. Never call `consumeAiCredit` yourself. A prompt over 100,000 characters
 is refused with a reason, never cut.
 
-A tailored resume is checked against the Vault before it is saved (`fromVault`
-and `skillsInVault` in `vault.ts`): titles and "original" lines are always the
-Vault's own text, never the model's copy of it. Cover letters and chat have only
-their prompts to keep them honest.
+Tailored resumes and cover letters are checked against the Vault before they are
+saved (`src/lib/vault-check.ts`). Titles and "original" lines are always the
+Vault's own text, never the model's copy of it, and a line that adds a number, a
+name or sole credit is replaced by the candidate's own (resume) or left out
+(letter). Only a letter's sentences come from the model; the rest is fixed text.
+Chat has only its prompt to keep it honest.
 
 ### Validation (`src/lib/schemas.ts`)
 Two different postures, deliberately:

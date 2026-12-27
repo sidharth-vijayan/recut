@@ -77,21 +77,69 @@ describe("chat", () => {
 });
 
 describe("cover letters", () => {
+  const intern = { id: "a", type: "experience", title: "Intern, Acme (2025)" };
+
   it("are signed with the real name, which the model never sees", async () => {
-    for (const ending of ["", "\n\nSincerely,\n[Your Name]", "\n\nBest regards,  \nCandidate\n"]) {
-      model.mockResolvedValueOnce({ text: `Dear Acme,\n\nI send my regards.${ending}` });
-      expect(await generateCoverLetter("SDE", "Acme", jd)).toMatchObject({
-        data: { content: "Dear Acme,\n\nI send my regards.\n\nSincerely,\nAsha Rao" },
-      });
-    }
-    expect(model.mock.calls[0][0].prompt).not.toContain("Asha Rao");
-    expect(model.mock.calls[0][0].userId).toBe("u1");
+    draft.mockResolvedValueOnce({
+      data: { facts: [{ lines: [1], sentence: "In a project called Attendance app, I built it in Flask." }], toLearn: [] },
+    });
+    expect(await generateCoverLetter("SDE", "Zeta", jd)).toMatchObject({
+      data: {
+        content: [
+          "Dear Zeta Hiring Team,",
+          "I am applying for the SDE position.",
+          "In a project called Attendance app, I built it in Flask.",
+          "Thank you for considering my application.",
+          "Sincerely,\nAsha Rao",
+        ].join("\n\n"),
+      },
+    });
+    const call = draft.mock.calls.at(-1)![0];
+    expect(call.prompt).not.toContain("Asha Rao");
+    expect(call.userId).toBe("u1");
   });
 
-  it("are refused for an empty Vault, before anything is sent or charged", async () => {
-    vault = [];
-    expect(await generateCoverLetter("SDE", "Acme", jd)).toMatchObject({ success: false });
-    expect(model).not.toHaveBeenCalled();
+  it("leave out what the Vault does not say", async () => {
+    vault = [
+      { ...intern, bulletPoints: ["Helped run 3 club workshops", "Technologies: Python, Pandas, Streamlit"] },
+      { id: "b", type: "project", title: "Attendance app", bulletPoints: ["Built it in Flask", "Used daily by 40 students"] },
+      { id: "c", type: "project", title: "Quiz bot", bulletPoints: ["Built it with LLMs"] },
+      { id: "d", type: "skill", title: "Tools", bulletPoints: ["Docker", "Tailwind CSS"] },
+    ];
+    const say = async (...facts: [number[], string][]) => {
+      draft.mockResolvedValueOnce({
+        data: {
+          facts: facts.map(([lines, sentence]) => ({ lines, sentence })),
+          toLearn: ["Docker", "Tailwind", "Kafka", "Rust"],
+        },
+      });
+      const res = await generateCoverLetter("SDE", "Zeta", `${jd} Docker, Tailwind and Kafka.`);
+      return res.data?.content.split("\n\n").slice(2, -2);
+    };
+
+    const app = "In a project called Attendance app, I built a Flask app that 40 students use daily";
+    expect(
+      await say(
+        [[1], "As an intern at Acme, I helped run 3 club workshops with Docker."], // a listed skill, not used there
+        [[1], "As an intern at Acme, I ran 3 club workshops."], // the whole credit
+        [[2, 3], `${app}, demonstrating strong teamwork.`],
+        [[2], "In a project called Attendance app, I built it in Flask."], // told already
+        [[4], "In a project called Quiz bot, I built an LLM bot for 500 people."], // a new number
+        [[1, 4], "As an intern at Acme, I built it with LLMs."], // two places in one
+        [[9], "I led a team at Google."] // no such line
+      )
+    ).toEqual([`${app}.`, "I am eager to learn Kafka."]);
+
+    // Nothing true to say is an error, not a letter with a hole in it.
+    expect(await say([[1], "As an intern at Acme, I analysed sales in Pandas."])).toBeUndefined();
+  });
+
+  it("are refused when the Vault has nothing to tell, before anything is sent or charged", async () => {
+    draft.mockClear();
+    for (vault of [[], [{ id: "d", type: "skill", title: "Tools", bulletPoints: ["Docker"] }]]) {
+      expect(await generateCoverLetter("SDE", "Acme", jd)).toMatchObject({ success: false });
+    }
+    expect(draft).not.toHaveBeenCalled();
   });
 });
 

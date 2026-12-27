@@ -150,6 +150,18 @@ export const tailoredResumeSchema = z.object({
 export type TailoredResumeData = z.infer<typeof tailoredResumeSchema>;
 
 // ---------------------------------------------------------------------------
+// AI output — cover letter
+// ---------------------------------------------------------------------------
+
+/** Only the parts that need a model; the rest of the letter is fixed text. */
+export const coverLetterSchema = z.object({
+  facts: z
+    .array(z.object({ lines: z.array(z.coerce.number()).default([]), sentence: z.string() }))
+    .default([]),
+  toLearn: stringList,
+});
+
+// ---------------------------------------------------------------------------
 // AI output — interview prep
 // ---------------------------------------------------------------------------
 
