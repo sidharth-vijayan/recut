@@ -64,9 +64,9 @@ describe("AI output schemas (lenient)", () => {
   });
 
   it("loses one sentence of a letter, not the letter, to a bad line number", () => {
-    const facts = [{ lines: "2", sentence: "I built it." }, { lines: ["two"], sentence: null }];
+    const facts = [{ lines: 2, sentence: "I built it." }, { lines: ["[3]", "4"], sentence: "I ran it." }, { lines: null, sentence: null }];
     expect(coverLetterSchema.parse({ facts, toLearn: null })).toEqual({
-      facts: [{ lines: [2], sentence: "I built it." }, { lines: [0], sentence: "" }],
+      facts: [{ lines: [2], sentence: "I built it." }, { lines: [3, 4], sentence: "I ran it." }, { lines: [], sentence: "" }],
       toLearn: [],
     });
   });

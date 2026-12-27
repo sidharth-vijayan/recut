@@ -158,8 +158,9 @@ export const coverLetterSchema = z.object({
   facts: z
     .array(
       z.object({
-        // One bad line number costs that sentence, not the whole letter.
-        lines: z.preprocess((n) => [n].flat(), z.array(z.coerce.number().catch(0))),
+        // 7, "7", "[7]" and "7, 8" are all line numbers. A bad one costs that
+        // sentence, not the whole letter.
+        lines: z.preprocess((n) => String(n).match(/\d+/g) ?? [], z.array(z.coerce.number())),
         sentence: z.string().catch(""),
       })
     )

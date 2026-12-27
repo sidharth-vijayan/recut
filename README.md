@@ -111,17 +111,18 @@ strict, because that's the trust boundary.
 ### Not letting the model rewrite your history
 
 Valid JSON can still hold a job you never had. Told to rewrite "helped maintain
-X", a model writes "maintained X", or adds a percentage. So each line it writes
-is checked against the Vault ([`vault-check.ts`](src/lib/vault-check.ts)) before
-anyone sees it. In a tailored resume, job titles and the "original" lines come
-from the Vault, never from the model's copy; an entry or skill the Vault doesn't
-have is dropped; and a rewrite that adds a number or a tool, drops a limit such
-as "in staging", or turns shared work into solo work, falls back to your own
-line. A cover letter is held tighter: the model retells numbered Vault lines, the
-job or project is named from your own title, and a sentence with any word of
-substance that isn't in its lines is replaced by your own line. The check
-compares words, not meaning, so it can't catch every overstatement: the resume
-screen shows each rewrite next to its original.
+X", a model writes "maintained X", or adds a percentage. So each resume line
+and letter sentence is checked against the Vault
+([`vault-check.ts`](src/lib/vault-check.ts)) before anyone sees it. In a tailored
+resume, job titles and the "original" lines come from the Vault, never from the
+model's copy; an entry or skill the Vault doesn't have is dropped; and a rewrite
+that adds a number or a tool, drops a limit such as "in staging", or turns shared
+work into solo work, falls back to your own line. A cover letter is held tighter:
+the model retells numbered Vault lines, the job or project is named from your own
+title, and a sentence with any word of substance that isn't in its lines is
+replaced by your own line. The check compares words, not meaning, so it can't
+catch every overstatement: the resume screen shows each rewrite next to its
+original.
 
 ### Rate limiting on someone else's dime
 

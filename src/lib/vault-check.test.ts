@@ -20,6 +20,7 @@ describe("a cover letter sentence", () => {
     ["Grew the list to 1,200+ readers", "grew the list to over 1200 readers"],
     ["Lead a team of 5", "led a team of 5"],
     ["Wrote SQL queries", "wrote a SQL query"],
+    ["Built a dashboard for the support team", "built a support dashboard"],
   ])("is kept when it only rewords: %s", (text, said) => {
     expect(tell(text, said)).toEqual([`As Intern at Acme, I ${said}.`]);
   });
@@ -47,6 +48,7 @@ describe("a cover letter sentence", () => {
     ["Learned Docker basics", "used Docker basics"],
     ["Helped build the API for the support desk", "built the API for the support desk"],
     ["Built the API with two classmates", "built the API"],
+    ["Built the dashboard with two teammates", "built the dashboard for the team"],
     ["Built the API in a group", "built the API"],
     ["Used daily by 40 students", "built an app used daily by 40 students"],
   ])("goes back to the Vault's words when it says more: %s / %s", (text, said) => {

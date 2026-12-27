@@ -113,7 +113,8 @@ function addsFacts(line: string, source: string, tools: string[]) {
 /** Signs of a smaller part, or a smaller claim. A line that drops the last one of a kind says more than its source. */
 const MODEST = [
   /^\W*(?:help|assist|contribute|support)\b|\b(?:help|assist|contribut|support)ed\b|\b(?:worked on|participated|part (?:of|in)|involved)\b/im,
-  /\b(?:collaborat|partner|together|team|classmate|colleague|co-(?!ord)|group|friend|peer|others\b|jointly|pair(?:ed|-)|alongside)/i,
+  // "With a team", not "for the support team".
+  /\b(?:collaborat|partner(?:ed|ing|ship)|(?:a|my) partner\b|together with|(?<!\b(?:for|by|to) [^,.;]{0,25})team|classmate|colleague|co-(?!ord)|group|friend|peer|others\b|jointly|pair(?:ed|-)|alongside)/i,
   /\b(?:attended|learned|studied|shadowed)\b/i,
   /\b(?:only|not|never|without|up to|about|nearly|almost|partly|estimated)\b/i,
   /\b(?:planned|proposed|tried|prototype|pilot|demo|simulated|staging)\b/i,
