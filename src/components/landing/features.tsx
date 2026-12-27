@@ -42,13 +42,13 @@ const tools = [
   {
     name: "AI Improver",
     description:
-      "Scores your resume, flags weak bullets by severity, and rewrites them in four styles.",
+      "Scores your resume, flags problems by severity, and rewrites weak bullets in four styles.",
     icon: Wand2,
   },
   {
     name: "Interview Prep",
     description:
-      "Generates the questions this role will actually ask you, then grades your answers.",
+      "Generates questions this role is likely to ask you, then grades your answers.",
     icon: Mic,
   },
   {

@@ -12,12 +12,11 @@
 
 import { randomUUID } from "node:crypto";
 
-import { config } from "dotenv";
 import { PrismaClient } from "@prisma/client";
 import { Pool } from "pg";
 import { PrismaPg } from "@prisma/adapter-pg";
 
-config({ path: ".env.local" });
+process.loadEnvFile(".env.local");
 
 if (!process.env.DATABASE_URL) {
   console.error("DATABASE_URL is missing from .env.local");

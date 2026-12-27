@@ -248,7 +248,7 @@ Requirements:
                     <h3 className="text-lg font-bold text-foreground mb-4 flex items-center justify-between">
                       <span className="flex items-center">
                         <CheckCircle2 className="h-5 w-5 text-green-500 mr-2 shrink-0" />
-                        Matching Skills ({10})
+                        Matching Skills ({8})
                       </span>
                       <span className="text-xs bg-green-500/10 text-green-700 dark:text-green-400 px-2 py-0.5 rounded-full font-semibold">
                         Found in resume
@@ -256,9 +256,8 @@ Requirements:
                     </h3>
                     <div className="flex flex-wrap gap-2">
                       {[
-                        "TypeScript", "React.js", "Node.js", "GraphQL", 
-                        "AWS", "Docker", "PostgreSQL", "TailwindCSS", 
-                        "SQL", "Redux"
+                        "TypeScript", "React.js", "Node.js", "TailwindCSS",
+                        "PostgreSQL", "Docker", "CI/CD", "Unit Testing"
                       ].map((skill) => (
                         <span
                           key={skill}

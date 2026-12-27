@@ -57,8 +57,8 @@ improver and interview prep work on the resume you upload.
 | **The Vault** | Your experience bank — roles, projects and skills, stored once. |
 | **Instant Tailor** | Picks the relevant Vault items for a posting and rewords the bullets for it. Every draft is saved, with a side-by-side view of what changed. |
 | **Job match analysis** | ATS-style match score, matching vs missing skills, and specific fixes. |
-| **AI Improver** | Scores a resume, flags weak bullets by severity, and rewrites any bullet in four styles. |
-| **Interview Prep** | Generates the questions this posting would actually ask *you*, from your resume, then grades your answers and rewrites them. |
+| **AI Improver** | Scores a resume, flags problems by severity, and rewrites any bullet in four styles. |
+| **Interview Prep** | Generates questions this posting is likely to ask *you*, from your resume, then grades your answers and rewrites them. |
 | **Cover letters** | Drafted from the Vault and saved. |
 | **Ask AI** | Career questions answered against your own resume and Vault. |
 | **Application tracker** | Pipeline by status, with notes and match scores. |

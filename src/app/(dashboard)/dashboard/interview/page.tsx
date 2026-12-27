@@ -21,8 +21,8 @@ export default async function InterviewPage() {
           Interview Prep
         </h2>
         <p className="text-muted-foreground">
-          Practice the questions this role will actually ask you, and get graded on
-          your answers.
+          Practice questions this role is likely to ask you, and get graded on your
+          answers.
         </p>
       </div>
 

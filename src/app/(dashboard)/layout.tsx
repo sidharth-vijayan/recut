@@ -41,8 +41,8 @@ export default async function DashboardLayout({
         {profile?.isDemo && (
           <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 border-b border-amber-500/30 bg-amber-500/10 px-4 py-2 text-center text-xs font-medium text-amber-700 dark:text-amber-400">
             <span>
-              Read-only demo: saved examples are open to browse, but the AI writing
-              tools are switched off.
+              Read-only demo: browse the saved examples, or try the job analysis,
+              resume review and bullet rewriter. Nothing is saved.
             </span>
             <Link href="/signup" className="font-semibold underline underline-offset-2">
               Create a free account
