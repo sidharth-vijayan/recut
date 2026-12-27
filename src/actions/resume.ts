@@ -153,6 +153,7 @@ export async function updateResumeText(
     if (count === 0) return { success: false, error: "Resume not found." };
 
     revalidatePath("/dashboard/resumes");
+    revalidatePath("/dashboard");
     return { success: true };
   } catch (error) {
     return toActionError(error, "Could not save your changes.");

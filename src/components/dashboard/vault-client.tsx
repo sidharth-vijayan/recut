@@ -99,6 +99,7 @@ export function VaultClient({ initialItems }: { initialItems: VaultItem[] }) {
   };
 
   const handleRemoveBulletField = (index: number) => {
+    setIsDirty(true); // A click, so the form's own onChange does not see it.
     if (bullets.length === 1) {
       setBullets([""]);
     } else {
@@ -152,6 +153,11 @@ export function VaultClient({ initialItems }: { initialItems: VaultItem[] }) {
     const response = await orError(deleteVaultItem(id));
     if (response.success) {
       toast("Deleted", { description: "Item removed from your Vault.", type: "success" });
+      if (id === editingId) {
+        // It is open in the form. Typed text stays, and saves as a new entry.
+        setEditingId(undefined);
+        if (!isDirty) setShowForm(false);
+      }
       fetchItems();
     } else {
       toast("Error", { description: response.error || "Failed to delete item.", type: "error" });

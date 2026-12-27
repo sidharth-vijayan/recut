@@ -125,7 +125,7 @@ export function SettingsClient({ user }: { user: UserProfile }) {
             </p>
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             {FIELDS.map((field) => (
               <div key={field.key}>
                 <label htmlFor={field.key} className="mb-1 block text-sm font-medium">

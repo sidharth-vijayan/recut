@@ -128,6 +128,8 @@ export function ImproveClient({ initialResumes }: ImproveClientProps) {
   };
 
   const handleSaveToVault = async (rewrite: string, index: number, type: VaultType) => {
+    // The button is off while saving, but Enter in the title box is not.
+    if (savingIndex !== null) return;
     if (!vaultTitle.trim()) {
       toast("Title Required", {
         description: "Please enter a title for the Vault item.",

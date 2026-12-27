@@ -50,7 +50,7 @@ export function ChatClient() {
     } else {
       // Hand the question back, so a failure doesn't mean typing it again.
       setMessages(priorHistory);
-      setInput((v) => v || trimmed);
+      setInput((v) => (v.trim() ? `${trimmed}\n\n${v}` : trimmed));
       setError(res.error ?? "Something went wrong.");
     }
   };

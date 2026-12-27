@@ -15,7 +15,8 @@ export default async function DashboardPage() {
     getOverviewStats(),
   ]);
 
-  const resumes = resumesResult.success ? resumesResult.data ?? [] : [];
+  // An empty list here would greet an existing user as a new one.
+  if (!resumesResult.success) throw new Error(resumesResult.error);
   const stats = statsResult.success ? statsResult.data : undefined;
 
   return (
@@ -28,13 +29,7 @@ export default async function DashboardPage() {
         />
       )}
 
-      {!resumesResult.success && (
-        <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">
-          {resumesResult.error}
-        </div>
-      )}
-
-      <OverviewClient resumes={resumes} />
+      <OverviewClient resumes={resumesResult.data ?? []} />
     </div>
   );
 }

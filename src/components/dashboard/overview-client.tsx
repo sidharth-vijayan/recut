@@ -22,15 +22,24 @@ interface OverviewClientProps {
  * is the fallback rather than the entry point.
  */
 export function OverviewClient({ resumes }: OverviewClientProps) {
-  const defaultResume = resumes.find((r) => r.isDefault) ?? resumes[0] ?? null;
-
-  const [selected, setSelected] = useState<{ text: string; id: string } | null>(
-    defaultResume ? { text: defaultResume.parsedText, id: defaultResume.id } : null
+  const [selectedId, setSelectedId] = useState<string | null>(
+    (resumes.find((r) => r.isDefault) ?? resumes[0])?.id ?? null
   );
+  // Only until the refreshed list includes it.
+  const [uploaded, setUploaded] = useState<{ id: string; text: string } | null>(null);
   const [isUploading, setIsUploading] = useState(resumes.length === 0);
+  // Held here, so comparing two resumes means pasting the posting once.
+  const [jobDescription, setJobDescription] = useState("");
+
+  // Read from the list rather than copied when picked: a copy would miss an edit
+  // saved since, and the next save would write the old text over it.
+  const selectedText =
+    resumes.find((r) => r.id === selectedId)?.parsedText ??
+    (uploaded?.id === selectedId ? uploaded.text : undefined);
 
   const handleUploadSuccess = (text: string, id: string) => {
-    setSelected({ text, id });
+    setUploaded({ id, text });
+    setSelectedId(id);
     setIsUploading(false);
   };
 
@@ -48,26 +57,21 @@ export function OverviewClient({ resumes }: OverviewClientProps) {
           </p>
         </div>
 
-        <ResumeUpload onUploadSuccess={handleUploadSuccess} />
-
-        {resumes.length > 0 && (
-          <div className="flex justify-center">
-            <Button variant="ghost" onClick={() => setIsUploading(false)}>
-              Cancel — use a saved resume instead
-            </Button>
-          </div>
-        )}
+        <ResumeUpload
+          onUploadSuccess={handleUploadSuccess}
+          onCancel={resumes.length > 0 ? () => setIsUploading(false) : undefined}
+        />
       </div>
     );
   }
 
-  if (!selected) {
+  if (!selectedId || selectedText === undefined) {
     return (
       <div className="space-y-4">
         <ResumePicker
           resumes={resumes}
           selectedId={null}
-          onSelect={(r) => setSelected({ text: r.parsedText, id: r.id })}
+          onSelect={(r) => setSelectedId(r.id)}
           onUploadNew={() => setIsUploading(true)}
         />
       </div>
@@ -87,8 +91,8 @@ export function OverviewClient({ resumes }: OverviewClientProps) {
 
       <ResumePicker
         resumes={resumes}
-        selectedId={selected.id}
-        onSelect={(r) => setSelected({ text: r.parsedText, id: r.id })}
+        selectedId={selectedId}
+        onSelect={(r) => setSelectedId(r.id)}
         onUploadNew={() => setIsUploading(true)}
       />
 
@@ -98,9 +102,11 @@ export function OverviewClient({ resumes }: OverviewClientProps) {
         the new one.
       */}
       <JobAnalyzer
-        key={selected.id}
-        resumeText={selected.text}
-        resumeId={selected.id}
+        key={selectedId}
+        resumeText={selectedText}
+        resumeId={selectedId}
+        jobDescription={jobDescription}
+        setJobDescription={setJobDescription}
         onReset={() => setIsUploading(true)}
       />
     </div>

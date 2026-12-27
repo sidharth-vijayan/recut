@@ -10,6 +10,7 @@ import { MAX_UPLOAD_MB } from "@/lib/storage";
 
 interface ResumeUploadProps {
   onUploadSuccess?: (text: string, resumeId: string) => void;
+  onCancel?: () => void;
 }
 
 /**
@@ -20,7 +21,7 @@ interface ResumeUploadProps {
  * the input out of the tab order, which left the whole upload flow — the first
  * thing a new account has to do — unreachable without a mouse.
  */
-export function ResumeUpload({ onUploadSuccess }: ResumeUploadProps) {
+export function ResumeUpload({ onUploadSuccess, onCancel }: ResumeUploadProps) {
   const [isDragging, setIsDragging] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [status, setStatus] = useState<"idle" | "uploading" | "success" | "error">("idle");
@@ -175,6 +176,16 @@ export function ResumeUpload({ onUploadSuccess }: ResumeUploadProps) {
           </div>
         )}
       </div>
+
+      {/* Off while uploading: the file is saved either way, and arriving late it
+          would take over a screen the person had moved on from. */}
+      {onCancel && (
+        <div className="mt-6 flex justify-center">
+          <Button variant="ghost" onClick={onCancel} disabled={status === "uploading"}>
+            Cancel — use a saved resume instead
+          </Button>
+        </div>
+      )}
 
       {/* Stated at the point of upload, not only in the policy: this is the
           moment someone hands over a document full of personal data. */}

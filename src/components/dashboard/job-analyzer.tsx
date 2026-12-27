@@ -26,13 +26,20 @@ import { JdUrlImport } from "@/components/dashboard/jd-url-import";
 interface JobAnalyzerProps {
   resumeText: string;
   resumeId: string;
+  jobDescription: string;
+  setJobDescription: (text: string) => void;
   onReset: () => void;
 }
 
-export function JobAnalyzer({ resumeText: initialResumeText, resumeId, onReset }: JobAnalyzerProps) {
+export function JobAnalyzer({
+  resumeText: initialResumeText,
+  resumeId,
+  jobDescription,
+  setJobDescription,
+  onReset,
+}: JobAnalyzerProps) {
   const router = useRouter();
   const [resumeText, setResumeText] = useState(initialResumeText);
-  const [jobDescription, setJobDescription] = useState("");
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [results, setResults] = useState<Analysis | null>(null);
   const [error, setError] = useState("");
@@ -191,6 +198,15 @@ export function JobAnalyzer({ resumeText: initialResumeText, resumeId, onReset }
           />
           )}
         </div>
+
+        {error && (
+          <p
+            role="alert"
+            className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive"
+          >
+            {error} The score below is from before your last edit.
+          </p>
+        )}
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           <div className="md:col-span-1 rounded-xl border bg-card p-6 flex flex-col items-center justify-center shadow-sm">

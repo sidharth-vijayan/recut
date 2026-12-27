@@ -48,10 +48,10 @@ export function CoverLetterClient({ letters }: { letters: SavedCoverLetter[] }) 
     "flex h-10 w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring";
 
   return (
-    <div className="grid gap-6 lg:grid-cols-5">
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
       <form onSubmit={handleGenerate} className="space-y-4 lg:col-span-2">
         <div className="rounded-xl border bg-card p-5">
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-1">
             <div>
               <label htmlFor="cl-title" className="mb-1 block text-sm font-medium">
                 Job title
@@ -125,7 +125,10 @@ export function CoverLetterClient({ letters }: { letters: SavedCoverLetter[] }) 
 
       <div className="lg:col-span-3">
         {current ? (
-          <LetterView letter={current} onDeleted={() => setCurrent(null)} />
+          <LetterView
+            letter={current}
+            onDeleted={() => setCurrent(letters.find((l) => l.id !== current.id) ?? null)}
+          />
         ) : (
           <div className="flex h-full min-h-[300px] flex-col items-center justify-center rounded-xl border border-dashed bg-card p-10 text-center">
             <MessageSquare

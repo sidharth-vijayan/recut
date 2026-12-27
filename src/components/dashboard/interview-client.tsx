@@ -131,7 +131,7 @@ function NewSessionForm({
         interviewer would.
       </p>
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
           <label htmlFor="iv-title" className="mb-1 block text-sm font-medium">
             Job title
@@ -294,8 +294,22 @@ function MockInterview({
 }) {
   const [questions, setQuestions] = useState(session.questions);
   const [index, setIndex] = useState(0);
+  // By question id. Held here so Back can tell what was never sent.
+  const [typed, setTyped] = useState<Record<string, string>>({});
 
   const answeredCount = questions.filter((q) => q.feedback).length;
+
+  const handleBack = () => {
+    const hasUnsent = questions.some(
+      (q) => q.id in typed && typed[q.id].trim() !== (q.answer ?? "")
+    );
+    if (
+      hasUnsent &&
+      !confirm("Leave? What you typed is only saved once you ask for feedback on it.")
+    )
+      return;
+    onBack();
+  };
 
   const handleAnswered = (updated: InterviewQuestion) => {
     setQuestions((qs) => qs.map((q) => (q.id === updated.id ? updated : q)));
@@ -304,7 +318,7 @@ function MockInterview({
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Button variant="ghost" onClick={onBack}>
+        <Button variant="ghost" onClick={handleBack}>
           <ArrowLeft className="mr-2 h-4 w-4" aria-hidden="true" />
           Back
         </Button>
@@ -335,10 +349,16 @@ function MockInterview({
         ))}
       </div>
 
-      {/* All stay mounted, so moving to another question keeps what was typed. */}
+      {/* All stay mounted, so a review keeps running while you read another question. */}
       {questions.map((q, i) => (
         <div key={q.id} hidden={i !== index}>
-          <QuestionCard sessionId={session.id} question={q} onAnswered={handleAnswered} />
+          <QuestionCard
+            sessionId={session.id}
+            question={q}
+            answer={typed[q.id] ?? q.answer ?? ""}
+            onType={(text) => setTyped((t) => ({ ...t, [q.id]: text }))}
+            onAnswered={handleAnswered}
+          />
         </div>
       ))}
 
@@ -365,14 +385,17 @@ function MockInterview({
 function QuestionCard({
   sessionId,
   question,
+  answer,
+  onType,
   onAnswered,
 }: {
   sessionId: string;
   question: InterviewQuestion;
+  answer: string;
+  onType: (text: string) => void;
   onAnswered: (q: InterviewQuestion) => void;
 }) {
   const router = useRouter();
-  const [answer, setAnswer] = useState(question.answer ?? "");
   const [isLoading, setIsLoading] = useState(false);
 
   const feedback = question.feedback;
@@ -423,7 +446,7 @@ function QuestionCard({
         <textarea
           id={`answer-${question.id}`}
           value={answer}
-          onChange={(e) => setAnswer(e.target.value)}
+          onChange={(e) => onType(e.target.value)}
           placeholder="Answer out loud, then type roughly what you said…"
           className="flex min-h-[140px] w-full resize-y rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
         />

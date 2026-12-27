@@ -12,13 +12,16 @@ export function jobLabel(jobTitle: string, company: string): string {
   return company.trim() ? `${jobTitle} at ${company}` : jobTitle;
 }
 
-/** "27 Dec 2026". Fixed locale and zone, so server and browser print the same text. */
+/**
+ * "27 Dec 2026". Fixed locale and zone, so server and browser print the same text.
+ * Indian time: in UTC, anything made before 5:30 am would show yesterday's date.
+ */
 export function formatDate(date: string | Date): string {
   return new Date(date).toLocaleDateString("en-GB", {
     day: "numeric",
     month: "short",
     year: "numeric",
-    timeZone: "UTC",
+    timeZone: "Asia/Kolkata",
   });
 }
 

@@ -249,7 +249,7 @@ function DiffView({ data }: { data: NonNullable<TailoredDraft["data"]> }) {
               return (
                 <div
                   key={j}
-                  className="grid gap-2 rounded-lg bg-muted/40 p-3 sm:grid-cols-[1fr_auto_1fr] sm:items-center"
+                  className="grid grid-cols-1 gap-2 rounded-lg bg-muted/40 p-3 sm:grid-cols-[1fr_auto_1fr] sm:items-center"
                 >
                   <p className="text-xs leading-relaxed text-muted-foreground">
                     {original || <em>No matching line in your Vault. Check this one.</em>}

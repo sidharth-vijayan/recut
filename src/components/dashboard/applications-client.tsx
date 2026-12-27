@@ -83,14 +83,17 @@ export function ApplicationsClient({ initialApplications, resumeOptions }: Appli
   });
 
   const handleStatusUpdate = async (id: string, status: ApplicationStatus) => {
-    // Shown at once, and put back if the save fails.
-    const before = applications;
-    setApplications(apps => apps.map(app => app.id === id ? { ...app, status } : app));
+    const previous = applications.find((app) => app.id === id)?.status ?? status;
+    setApplications((apps) => apps.map((app) => (app.id === id ? { ...app, status } : app)));
     setOpenDropdown(null);
 
     const res = await orError(updateApplicationStatus(id, status));
     if (!res.success) {
-      setApplications(before);
+      // Put back this row only, and only if it still shows the failed value:
+      // anything else may have been changed, and saved, in the meantime.
+      setApplications((apps) =>
+        apps.map((app) => (app.id === id && app.status === status ? { ...app, status: previous } : app))
+      );
       toast("Couldn't change the status", { description: res.error, type: "error" });
     }
   };
@@ -98,12 +101,10 @@ export function ApplicationsClient({ initialApplications, resumeOptions }: Appli
   const handleDelete = async (id: string) => {
     if (!confirm("Delete this application and the resume copy kept with it?")) return;
 
-    const before = applications;
-    setApplications(apps => apps.filter(app => app.id !== id));
-
     const res = await orError(deleteAppAction(id));
-    if (!res.success) {
-      setApplications(before);
+    if (res.success) {
+      setApplications((apps) => apps.filter((app) => app.id !== id));
+    } else {
       toast("Couldn't delete", { description: res.error, type: "error" });
     }
   };
@@ -200,7 +201,7 @@ export function ApplicationsClient({ initialApplications, resumeOptions }: Appli
 
       {/* Application Cards */}
       {filtered.length > 0 && (
-        <div className="grid gap-4">
+        <div className="grid grid-cols-1 gap-4">
           {filtered.map((app) => {
             const cfg = statusConfig[app.status];
             return (
@@ -211,7 +212,7 @@ export function ApplicationsClient({ initialApplications, resumeOptions }: Appli
                 <div className="flex items-start justify-between gap-4">
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-3 mb-1 flex-wrap">
-                      <h3 className="text-lg font-semibold text-foreground truncate">
+                      <h3 className="min-w-0 break-words text-lg font-semibold text-foreground">
                         {app.jobTitle}
                       </h3>
                       {/* Status dropdown */}
@@ -256,7 +257,7 @@ export function ApplicationsClient({ initialApplications, resumeOptions }: Appli
                       </div>
                     </div>
 
-                    <p className="text-sm text-muted-foreground mb-2">
+                    <p className="mb-2 break-words text-sm text-muted-foreground">
                       {app.company}
                     </p>
 
@@ -311,7 +312,7 @@ export function ApplicationsClient({ initialApplications, resumeOptions }: Appli
                     )}
 
                     {app.notes && (
-                      <p className="text-sm text-muted-foreground mt-2 italic">
+                      <p className="mt-2 break-words text-sm italic text-muted-foreground">
                         &ldquo;{app.notes}&rdquo;
                       </p>
                     )}

@@ -59,7 +59,7 @@ export function AddApplicationModal({
     editData?.status ?? "applied"
   );
   const [appliedDate, setAppliedDate] = useState(
-    (editData?.appliedAt ?? new Date().toISOString()).substring(0, 10)
+    (editData?.appliedAt ?? new Date().toLocaleDateString("sv-SE")).substring(0, 10)
   );
   const [notes, setNotes] = useState(editData?.notes ?? "");
   const [resumeId, setResumeId] = useState(editData?.tailoredResumeId ?? "");
@@ -156,7 +156,7 @@ export function AddApplicationModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="application-modal-title"
-        className="relative w-full max-w-lg mx-4 rounded-xl border bg-popover p-6 shadow-2xl animate-in fade-in zoom-in-95 duration-200"
+        className="relative mx-4 max-h-[calc(100dvh-2rem)] w-full max-w-lg overflow-y-auto rounded-xl border bg-popover p-6 shadow-2xl animate-in fade-in zoom-in-95 duration-200"
       >
         <div className="flex items-center justify-between mb-6">
           <h3
