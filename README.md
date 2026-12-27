@@ -111,12 +111,14 @@ strict, because that's the trust boundary.
 ### Not letting the model rewrite your history
 
 Valid JSON can still hold a job you never had. Told to rewrite "helped maintain
-X", a model writes "maintained X", or adds a percentage. So the tailoring output
-is checked against the Vault ([`vault.ts`](src/actions/vault.ts)) before anyone
-sees it: job titles and the "original" lines come from the Vault, never from the
-model's copy; an entry or skill the Vault doesn't have is dropped; and a rewrite
-that adds a number or turns shared work into solo work falls back to your own
-line. It can't catch every overstatement, so the screen shows each rewrite next
+X", a model writes "maintained X", or adds a percentage. So what it writes is
+checked against the Vault ([`vault-check.ts`](src/lib/vault-check.ts)) before
+anyone sees it. In a tailored resume, job titles and the "original" lines come
+from the Vault, never from the model's copy; an entry or skill the Vault doesn't
+have is dropped; and a rewrite that adds a number or a tool, or turns shared work
+into solo work, falls back to your own line. In a cover letter the model only
+retells numbered Vault lines, and a sentence that goes beyond them is left out.
+It can't catch every overstatement, so the resume screen shows each rewrite next
 to its original.
 
 ### Rate limiting on someone else's dime
@@ -234,6 +236,7 @@ src/
 │   └── …
 ├── lib/
 │   ├── ai-provider.ts   failover, repair-retry, schema validation
+│   ├── vault-check.ts   keeps AI writing to the Vault's facts
 │   ├── schemas.ts       Zod schemas (lenient out, strict in)
 │   ├── quota.ts         per-user daily AI cap
 │   ├── auth.ts          shared session/authorization helpers
