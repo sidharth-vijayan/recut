@@ -158,7 +158,7 @@ export async function tailorVaultWithAI(
     INSTRUCTIONS:
     1. Read the target Job Description to identify core keywords, required skills, and key responsibilities.
     2. Review the Candidate's Vault of past experiences, projects, and skills.
-    3. SELECT the most relevant items (usually 2-3 work experiences and 1-2 projects, plus matching technical skills) that align best with the role.
+    3. SELECT the most relevant items (usually 2-3 work experiences and 2-3 projects, plus matching technical skills) that align best with the role.
     4. REWRITE each selected bullet to be tighter and clearer, using ONLY facts stated in that same bullet:
        - Reword every one. Put its most relevant fact first and cut filler, but keep every number and technology it names.
        - Use the job's wording only for something the bullet already says. If the job asks for something the bullet does not show, leave it out.
@@ -214,6 +214,14 @@ export async function tailorVaultWithAI(
         success: false,
         error: "The AI found nothing in your Vault for this job. Try again, or add more to your Vault.",
       };
+    }
+
+    // The model drops a job that does not match the posting, but a resume with no
+    // work on it looks like someone who has never worked. The first is the newest.
+    const newest = vaultItems.find((item) => item.type === "experience");
+    if (data.experiences.length === 0 && newest) {
+      const entry = { vaultItemId: newest.id, title: newest.title, originalBullets: [], tailoredBullets: [] };
+      data.experiences = fromVault([entry], "experience", vaultItems);
     }
 
     // 3. Save the tailored draft to the database

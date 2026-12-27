@@ -188,6 +188,15 @@ describe("tailoring", () => {
     ]);
   });
 
+  it("prints the newest job when the model picked none", async () => {
+    const app = { id: "b", type: "project", title: "Attendance app", bulletPoints: ["Used daily"] };
+    vault = [{ ...job, bulletPoints: ["Ran the club"] }, { ...job, id: "old", title: "Clerk", bulletPoints: ["Kept the books"] }, app];
+    const projects = [{ vaultItemId: "b", title: "", originalBullets: ["Used daily"], tailoredBullets: ["Used daily"] }];
+    draft.mockResolvedValueOnce({ data: { experiences: [], projects, skills: [] } });
+    const { data } = await tailorVaultWithAI(jd);
+    expect(data?.experiences).toMatchObject([{ title: job.title, tailoredBullets: ["Ran the club"] }]);
+  });
+
   it("shows the Vault's own titles, bullets and skills, never the model's version of them", async () => {
     vault = [
       { ...job, bulletPoints: ["Cut load time by 40%", "Built it in Django"] },
