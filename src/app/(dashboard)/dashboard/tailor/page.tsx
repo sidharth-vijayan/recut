@@ -108,7 +108,7 @@ Requirements:
   };
 
   return (
-    <div className="flex-1 space-y-8 p-8 max-w-6xl mx-auto">
+    <div className="flex-1 space-y-8 md:p-8 max-w-6xl mx-auto">
       {/* Header */}
       <div className="border-b pb-6">
         <h1 className="text-3xl font-semibold tracking-tight flex items-center gap-2.5">
@@ -126,7 +126,7 @@ Requirements:
           {/* Main Input Column */}
           <form onSubmit={handleTailor} className="lg:col-span-2 space-y-6">
             <div className="rounded-xl border bg-card p-6 shadow-sm space-y-4">
-              <div className="flex justify-between items-center border-b pb-4">
+              <div className="flex flex-wrap justify-between items-center gap-2 border-b pb-4">
                 <label htmlFor="tailor-jd" className="text-sm font-bold text-foreground flex items-center gap-2">
                   <FileText className="h-4 w-4 text-primary" aria-hidden="true" />
                   Target Job Description
@@ -205,7 +205,7 @@ Requirements:
       {step === "review" && tailoredData && (
         <div className="space-y-8 animate-in fade-in duration-300">
           {/* Top Panel Actions */}
-          <div className="rounded-xl border bg-card p-6 shadow-sm flex flex-col md:flex-row items-center justify-between gap-6 relative overflow-hidden group">
+          <div className="rounded-xl border bg-card p-6 shadow-sm flex flex-col xl:flex-row items-center justify-between gap-6 relative overflow-hidden group">
             <div className="absolute top-0 right-0 -mt-6 -mr-6 w-32 h-32 bg-primary/5 rounded-full blur-2xl" />
             <div>
               <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-xs font-bold text-primary mb-2">
@@ -220,7 +220,7 @@ Requirements:
               </p>
             </div>
 
-            <div className="flex flex-wrap gap-3 shrink-0 self-stretch md:self-center justify-end">
+            <div className="flex flex-wrap gap-3 shrink-0 self-stretch xl:self-center justify-end">
               <Button variant="outline" onClick={handleReset} className="h-13 px-5 text-sm font-semibold flex items-center gap-1.5">
                 <Undo className="h-4.5 w-4.5" />
                 Tailor Another

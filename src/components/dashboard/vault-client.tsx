@@ -151,7 +151,7 @@ export function VaultClient({ initialItems }: { initialItems: VaultItem[] }) {
   const filteredItems = items.filter((item) => item.type === activeTab);
 
   return (
-    <div className="flex-1 space-y-8 p-8 max-w-6xl mx-auto">
+    <div className="flex-1 space-y-8 md:p-8 max-w-6xl mx-auto">
       {/* Header */}
       <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-4 border-b pb-6">
         <div>
@@ -173,7 +173,7 @@ export function VaultClient({ initialItems }: { initialItems: VaultItem[] }) {
       </div>
 
       {/* Tabs */}
-      <div className="flex border-b space-x-6 pb-0.5">
+      <div className="flex flex-wrap gap-x-6 border-b pb-0.5">
         {(Object.keys(TYPE_COPY) as VaultItemType[]).map((tab) => (
           <button
             key={tab}

@@ -49,8 +49,8 @@ export function Hero() {
           transition={{ duration: 0.5, delay: 0.1 }}
           className="text-balance text-5xl font-semibold leading-[1.1] tracking-tight sm:text-6xl md:text-7xl lg:text-8xl md:leading-[1.05]"
         >
-          Stop rewriting your
-          <br />
+          Stop rewriting your{" "}
+          <br className="hidden sm:block" />
           resume{" "}
           <span className="bg-gradient-to-r from-primary to-blue-700 bg-clip-text text-transparent dark:to-blue-400">
             from scratch
