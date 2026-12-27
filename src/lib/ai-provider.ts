@@ -128,7 +128,10 @@ async function generateWithGroq(opts: AIGenerateOptions): Promise<string> {
   });
 
   if (!res.ok) {
-    throw new Error(`Groq API error ${res.status}: ${await res.text()}`);
+    // Only the reason. The rest can repeat what the model wrote about someone's
+    // resume, and this error goes to the server log.
+    const body = await res.json().catch(() => null);
+    throw new Error(`Groq API error ${res.status}: ${body?.error?.message ?? "no reason given"}`);
   }
 
   const data = await res.json();
@@ -176,7 +179,7 @@ async function startCall({ prompt, userId }: { prompt: string } & Metered) {
   }
   if (prompt.length > MAX_PROMPT_CHARS) {
     throw new AIError(
-      "That is too much text for one request. Shorten the job description, or remove old entries from your Vault."
+      "That is too much text for one request. Shorten the job description, your resume or your Vault."
     );
   }
   if (userId) await consumeAiCredit(userId);

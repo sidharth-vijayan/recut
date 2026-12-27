@@ -90,14 +90,11 @@ vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({ storage: { from: () => ({ remove: async () => ({ data: [{}], error: null }) }) } }),
 }));
 // Reaching a model at all would mean the ownership check was skipped.
+const model = vi.fn();
 vi.mock("@/lib/ai-provider", () => ({
   AIError: class AIError extends Error {},
-  generateAIObject: async () => {
-    throw new Error("AI must not be called for another user's data");
-  },
-  generateAIContent: async () => {
-    throw new Error("AI must not be called for another user's data");
-  },
+  generateAIObject: model,
+  generateAIContent: model,
 }));
 
 const { saveVaultItem, deleteVaultItem } = await import("./vault");
@@ -169,6 +166,7 @@ describe("another user's rows cannot be modified", () => {
     const result = await attack();
     expect(result.success).toBe(false);
     expect(tables).toEqual(snapshot);
+    expect(model).not.toHaveBeenCalled();
   });
 
   it("cannot copy someone else's tailored resume onto their own application", async () => {

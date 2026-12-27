@@ -135,51 +135,83 @@ type VaultRow = { id: string; type: string; title: string; bulletPoints: unknown
  *
  * The review screen tells people to check each line against "the original", and
  * the title is printed as it is, so neither may be the model's copy. An entry
- * that matches nothing in the Vault is made up, and goes.
+ * that matches nothing in the Vault is made up, and goes. One listed twice is
+ * printed once.
  */
 function fromVault(entries: DraftEntry[], type: string, items: VaultRow[]): DraftEntry[] {
   const same = (a: string, b: string) => wordsOf(a).join("") === wordsOf(b).join("");
+  const kept = new Map<string, DraftEntry>();
 
-  return entries.flatMap((entry) => {
+  for (const entry of entries) {
     const item =
       items.find((i) => i.id === entry.vaultItemId) ??
       items.find((i) => same(i.title, entry.title));
-    if (item?.type !== type) return [];
+    if (item?.type !== type) continue;
 
+    const bullets = bulletsOf(item.bulletPoints);
+    const out = kept.get(item.id) ?? {
+      vaultItemId: item.id,
+      title: item.title,
+      originalBullets: [],
+      tailoredBullets: [],
+    };
+    kept.set(item.id, out);
+    const covered = [...out.originalBullets];
     // Uneven lists cannot be paired up, and a wrong "original" is worse than none.
     const paired = entry.originalBullets.length === entry.tailoredBullets.length;
-    const originalBullets = paired
-      ? entry.originalBullets.map((b) => bulletsOf(item.bulletPoints).find((own) => same(own, b)) ?? "")
-      : [];
 
-    // Whatever the prompt says, the model turns "Helped maintain X" into
-    // "Maintained X", which claims the whole job, and can add a number. Keep the
-    // candidate's own line there.
-    const tailoredBullets = entry.tailoredBullets.map((line, i) => {
-      const own = originalBullets[i];
-      if (!own) return line;
-      const claimsMore = SHARED_CREDIT.test(own) && !SHARED_CREDIT.test(line);
-      const addsNumber = numbersIn(line).some((n) => !numbersIn(own).includes(n));
-      return claimsMore || addsNumber ? own : line;
+    entry.tailoredBullets.forEach((line, i) => {
+      const own = paired ? bullets.find((b) => same(b, entry.originalBullets[i])) : undefined;
+      // Whatever the prompt says, the model turns "Helped maintain X" into
+      // "Maintained X", which claims the whole job, and can add a number. Print
+      // the candidate's own line there, or nothing if there is no telling which
+      // line it was.
+      const known = numbersIn(own ?? [item.title, ...bullets].join(" "));
+      const addsNumber = numbersIn(line).some((n) => !known.includes(n));
+      const claimsMore = !!own && SHARED_CREDIT.test(own) && !SHARED_CREDIT.test(line);
+      const text = addsNumber || claimsMore ? own : line;
+
+      if (!text || out.tailoredBullets.includes(text) || (own && covered.includes(own))) return;
+      out.originalBullets.push(own ?? "");
+      out.tailoredBullets.push(text);
     });
-
-    return { vaultItemId: item.id, title: item.title, originalBullets, tailoredBullets };
-  });
+  }
+  return [...kept.values()];
 }
 
 /** Drop skills the Vault never names. Whole words: "Django" does not make "Go" true. */
-function skillsInVault(skills: TailoredResumeData["skills"], vaultText: string) {
-  const words = wordsOf(vaultText);
+function skillsInVault(skills: TailoredResumeData["skills"], items: VaultRow[]) {
+  const words = items.flatMap((i) => wordsOf([i.title, ...bulletsOf(i.bulletPoints)].join(" ")));
   const join = (run: string[]) => run.join("").replace(/(?<=.{3})s$/u, ""); // "APIs" is "API"
   // Runs of up to five words joined up, so "Node JS" still finds "Node.js".
   const named = new Set<string>();
   words.forEach((_, i) => {
     for (let n = 1; n <= 5; n++) named.add(join(words.slice(i, i + n)));
   });
-  const has = (skill: string) => skill.split(/[/,&]/).every((part) => named.has(join(wordsOf(part))));
+  const has = (skill: string) => named.has(join(wordsOf(skill)));
+
+  const listed = items
+    .filter((item) => item.type === "skill")
+    .flatMap((item) => bulletsOf(item.bulletPoints).flatMap((line) => line.split(/[,;]/)))
+    .map((skill) => ({ skill: skill.trim(), key: join(wordsOf(skill)) }));
+
+  const inVault = (skill: string) => {
+    if (has(skill) || skill.split(/[/,&]|\band\b/i).every(has)) return skill;
+    // Spelled the job's way: "Tailwind CSS" for "Tailwind", "React" for "React.js".
+    // Print the Vault's spelling, which cannot claim more than the candidate did.
+    const key = join(wordsOf(skill));
+    return listed.find(
+      (own) =>
+        Math.min(own.key.length, key.length) >= 3 &&
+        (own.key.startsWith(key) || key.startsWith(own.key))
+    )?.skill;
+  };
 
   return skills
-    .map((group) => ({ ...group, items: group.items.filter(has) }))
+    .map((group) => ({
+      ...group,
+      items: [...new Set(group.items.map(inVault).filter((skill) => skill !== undefined))],
+    }))
     .filter((group) => group.items.length > 0);
 }
 
@@ -271,7 +303,7 @@ export async function tailorVaultWithAI(
       ...aiData,
       experiences: fromVault(picked, "experience", vaultItems),
       projects: fromVault(picked, "project", vaultItems),
-      skills: skillsInVault(aiData.skills, vaultString),
+      skills: skillsInVault(aiData.skills, vaultItems),
       education,
     };
     if (data.experiences.length + data.projects.length + data.skills.length === 0) {

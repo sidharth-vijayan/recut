@@ -5,6 +5,8 @@ const model = vi.fn<(o: { prompt: string; userId: string | null }) => Promise<{ 
   text: "An answer.",
 }));
 const draft = vi.fn();
+const saveAnalysis = vi.fn();
+let isDemo = false;
 let vault: object[] = [];
 
 vi.mock("server-only", () => ({}));
@@ -20,10 +22,12 @@ vi.mock("@/lib/auth", () => ({
   DemoError: class extends Error {},
   requireSyncedUserId: async () => "u1",
   requireWritableUserId: async () => "u1",
+  requireUserProfile: async () => ({ id: "u1", isDemo }),
 }));
 vi.mock("@/lib/prisma", () => ({
   default: {
-    resume: { findFirst: async () => null },
+    resume: { findFirst: async () => ({ id: "r1", parsedText: "Asha Rao, backend developer" }) },
+    jobAnalysis: { create: saveAnalysis },
     vaultItem: { findMany: async () => vault },
     user: { findUnique: async () => ({ name: "Asha Rao" }) },
     tailoredResume: { create: async () => ({ id: "t1" }) },
@@ -33,6 +37,7 @@ vi.mock("@/lib/prisma", () => ({
   },
 }));
 
+const { analyzeResumeWithAI } = await import("./analyze");
 const { askCareerQuestion } = await import("./chat");
 const { generateCoverLetter } = await import("./cover-letter");
 const { tailorVaultWithAI } = await import("./vault");
@@ -41,6 +46,16 @@ const jd = "Build and test payment APIs in Node.js with a small backend team in 
 beforeEach(() => {
   model.mockClear();
   vault = [{ type: "project", title: "Attendance app", bulletPoints: ["Built it in Flask"] }];
+});
+
+describe("job analysis", () => {
+  it("is saved for a person, but not in the demo, where the next visitor would see it", async () => {
+    for (isDemo of [false, true]) {
+      draft.mockResolvedValueOnce({ data: { jobTitle: "SDE", company: "Acme", matchScore: 70 } });
+      expect(await analyzeResumeWithAI("r1", jd)).toMatchObject({ success: true });
+      expect(saveAnalysis).toHaveBeenCalledTimes(1);
+    }
+  });
 });
 
 describe("chat", () => {
@@ -115,9 +130,13 @@ describe("tailoring", () => {
           },
           { vaultItemId: "z", title: "CTO, Google", originalBullets: ["Ran it"], tailoredBullets: ["Ran it"] },
           // Filed under the wrong heading, id lost, and lists that cannot be paired up.
-          { vaultItemId: "", title: "attendance app", originalBullets: ["Won a prize", "Used daily"], tailoredBullets: ["Won a prize"] },
+          { vaultItemId: "", title: "attendance app", originalBullets: ["Won a prize", "Used daily"], tailoredBullets: ["Won a prize", "Used by 900 people", "Grew"] },
         ],
-        projects: [],
+        // The same entry again, under its own heading.
+        projects: [
+          { vaultItemId: "b", title: "Attendance app", originalBullets: ["Won a prize", "Used daily"], tailoredBullets: ["Won a prize", "In daily use"] },
+          { vaultItemId: "b", title: "Attendance app", originalBullets: ["Used daily"], tailoredBullets: ["Used every day"] },
+        ],
         skills: [
           { category: "Languages", items: ["Python", "Node JS", "C++", "CI/CD", "REST API", "Go", "Java", "Kubernetes"] },
           { category: "Cloud", items: ["AWS"] },
@@ -129,15 +148,29 @@ describe("tailoring", () => {
       {
         vaultItemId: "a",
         title: "Intern, Acme (2025)",
-        originalBullets: ["", "Built it in Django"],
-        tailoredBullets: ["Cut load time by 90%", "Built a Django app"],
+        originalBullets: ["Built it in Django"],
+        tailoredBullets: ["Built a Django app"],
       },
     ]);
     expect(data?.projects).toEqual([
-      { vaultItemId: "b", title: "Attendance app", originalBullets: [], tailoredBullets: ["Won a prize"] },
+      {
+        vaultItemId: "b",
+        title: "Attendance app",
+        originalBullets: ["", "", "Used daily"],
+        tailoredBullets: ["Won a prize", "Grew", "In daily use"],
+      },
     ]);
     expect(data?.skills).toEqual([
       { category: "Languages", items: ["Python", "Node JS", "C++", "CI/CD", "REST API"] },
+    ]);
+  });
+
+  it("keeps a real skill the model spelled the job's way, in the Vault's words", async () => {
+    vault = [{ id: "c", type: "skill", title: "Skills", bulletPoints: ["React.js, Tailwind, Postgres, CI/CD, R&D", "HTML", "CSS"] }];
+    const items = ["React", "Tailwind CSS", "PostgreSQL", "CI/CD pipelines", "R&D", "HTML and CSS", "Vue.js", "C"];
+    draft.mockResolvedValueOnce({ data: { experiences: [], projects: [], skills: [{ category: "Web", items }] } });
+    expect((await tailorVaultWithAI(jd)).data?.skills).toEqual([
+      { category: "Web", items: ["React.js", "Tailwind", "Postgres", "CI/CD", "R&D", "HTML and CSS"] },
     ]);
   });
 });

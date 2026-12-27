@@ -14,7 +14,8 @@ export const DAILY_AI_LIMIT = Number(process.env.DAILY_AI_LIMIT ?? 20);
 export class QuotaError extends Error {
   constructor(limit: number) {
     super(
-      `You've used all ${limit} AI generations for today. The quota resets at midnight UTC.`
+      // Not "you've used": everyone in the demo shares one allowance.
+      `All ${limit} AI generations for today are used up. They reset at midnight UTC.`
     );
     this.name = "QuotaError";
   }
@@ -59,8 +60,8 @@ export async function getQuota(userId: string): Promise<QuotaStatus> {
  *
  * ponytail: two guarded UPDATEs rather than a transaction. The increment is
  * atomic (`count < limit` is evaluated by Postgres), so the cap can never be
- * exceeded; the only race is a same-millisecond rollover granting one extra
- * call at midnight. Wrap both in an interactive transaction if that ever
+ * exceeded; the only race is around midnight, where a rollover or a refund can
+ * grant one extra call. Wrap both in an interactive transaction if that ever
  * matters.
  */
 export async function consumeAiCredit(userId: string): Promise<void> {
