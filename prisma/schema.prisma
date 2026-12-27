@@ -57,7 +57,7 @@ model JobAnalysis {
   company        String
   jobDescription String   @db.Text
   matchScore     Int
-  analysisData   Json // Stores missing skills, heatmaps, ATS warnings, etc.
+  analysisData   Json // summary, matching and missing skills, feedback
   createdAt      DateTime @default(now())
 
   @@index([userId, createdAt])
@@ -92,7 +92,7 @@ model VaultItem {
   id           String   @id @default(uuid())
   userId       String
   user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  type         String // "experience" | "project" | "skill"
+  type         String // "experience" | "project" | "skill" | "education"
   title        String // e.g. "Senior Software Engineer at TechCorp"
   bulletPoints Json // Stores array of strings: string[]
   createdAt    DateTime @default(now())
@@ -107,7 +107,7 @@ model TailoredResume {
   user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   jobTitle     String
   company      String
-  tailoredData Json // Stores tailored structure: experiences, projects, skills list
+  tailoredData Json // experiences, projects, skills, education, justification
   // Set when the user publishes this resume at /r/[shareId]. Null = private.
   shareId      String?  @unique
   createdAt    DateTime @default(now())
