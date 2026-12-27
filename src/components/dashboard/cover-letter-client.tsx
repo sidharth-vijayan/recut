@@ -29,12 +29,12 @@ export function CoverLetterClient({ letters }: { letters: SavedCoverLetter[] }) 
     const res = await orError(generateCoverLetter(jobTitle, company, jobDescription));
 
     setIsLoading(false);
+    // Pulls the saved letter into the history list and updates the header's quota
+    // chip. A refused letter uses up a request too.
+    router.refresh();
 
     if (res.success && res.data) {
       setCurrent(res.data);
-      // Saved server-side now, so refresh pulls it into the history list and
-      // updates the header's remaining-quota chip.
-      router.refresh();
       toast("Cover letter ready", { type: "success" });
     } else {
       toast("Generation failed", {

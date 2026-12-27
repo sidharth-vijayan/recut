@@ -156,9 +156,15 @@ export type TailoredResumeData = z.infer<typeof tailoredResumeSchema>;
 /** Only the parts that need a model; the rest of the letter is fixed text. */
 export const coverLetterSchema = z.object({
   facts: z
-    .array(z.object({ lines: z.array(z.coerce.number()).default([]), sentence: z.string() }))
-    .default([]),
-  toLearn: stringList,
+    .array(
+      z.object({
+        // One bad line number costs that sentence, not the whole letter.
+        lines: z.preprocess((n) => [n].flat(), z.array(z.coerce.number().catch(0))),
+        sentence: z.string().catch(""),
+      })
+    )
+    .min(1),
+  toLearn: stringList.catch([]),
 });
 
 // ---------------------------------------------------------------------------

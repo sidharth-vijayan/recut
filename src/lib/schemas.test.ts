@@ -4,6 +4,7 @@ import {
   analysisSchema,
   applicationInput,
   bulletRewritesSchema,
+  coverLetterSchema,
   jobDescriptionInput,
   resumeFeedbackSchema,
   tailoredResumeSchema,
@@ -60,6 +61,14 @@ describe("AI output schemas (lenient)", () => {
 
   it("requires at least one bullet rewrite", () => {
     expect(() => bulletRewritesSchema.parse({ rewrites: [] })).toThrow();
+  });
+
+  it("loses one sentence of a letter, not the letter, to a bad line number", () => {
+    const facts = [{ lines: "2", sentence: "I built it." }, { lines: ["two"], sentence: null }];
+    expect(coverLetterSchema.parse({ facts, toLearn: null })).toEqual({
+      facts: [{ lines: [2], sentence: "I built it." }, { lines: [0], sentence: "" }],
+      toLearn: [],
+    });
   });
 
   it("fills absent sections of a tailored resume", () => {

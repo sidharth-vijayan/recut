@@ -28,7 +28,7 @@ export interface SavedCoverLetter {
  *
  * The model picks Vault lines and retells them; the greeting, the ask and the
  * sign-off are ours. Left to write the whole letter it invented a detail in
- * about half of them, so a sentence that goes beyond its own lines is dropped.
+ * about half of them, so each sentence is held to the words of its own lines.
  *
  * Persisting matters: generation costs an AI credit and several seconds, and
  * before this the result lived only in component state — closing the tab threw
@@ -55,7 +55,7 @@ export async function generateCoverLetter(
     if (lines.length === 0) {
       return {
         success: false,
-        error: "Add a job or project to your Vault first. The letter is written from those.",
+        error: "Add a bullet point to a job or project in your Vault first. The letter is written from those.",
       };
     }
 
@@ -85,9 +85,9 @@ export async function generateCoverLetter(
 
     Return ONLY a JSON object matching this exact schema:
     {
-      "facts": [ // the 4 jobs or projects that matter most for this job, best first, each one once
+      "facts": [ // the 4 facts that matter most for this job, best first, never the same line twice
         {
-          "lines": number[], // the one or two numbered lines being told, both from that job or project
+          "lines": number[], // the one or two numbered lines being told, both from the same job or project
           "sentence": string // those lines retold as one full first-person sentence of at most 40 words
         }
       ],
@@ -95,10 +95,10 @@ export async function generateCoverLetter(
     }
 
     RULES FOR EACH SENTENCE:
-    - Start with where it happened, worded differently each time: "As an intern at Acme, I ..." for a job; "In a project called Acme, I ..." or "For Acme, another project, I ..." for a project. Leave out dates, and any subtitle after a dash.
+    - Start with where it happened: "As an intern at Acme, I ..." for a JOB, "In a project called Acme, I ..." for a PROJECT. Leave out dates, and any subtitle after a dash.
     - Say only what its lines say. Keep every number and name exactly. Never add a tool, number, purpose, result or skill that those lines do not state, even one the candidate has.
     - End where the lines end. No comment on the facts: no "demonstrating ...", "ensuring ..." or "which prepared me to ...".
-    - Reword it so it reads as a letter, not as a pasted resume line.
+    - Keep to the words of its lines and change only what a full sentence needs. A sentence with a new claim in it is thrown away.
     `;
 
     const { data } = await generateAIObject({
@@ -108,7 +108,7 @@ export async function generateCoverLetter(
       label: "cover letter",
     });
 
-    const told = sentencesFromVault(data.facts, lines);
+    const told = sentencesFromVault(data.facts, lines, names);
     if (told.length === 0) {
       return {
         success: false,
@@ -117,8 +117,8 @@ export async function generateCoverLetter(
     }
     const toLearn = missingFromVault(data.toLearn, jd, vaultItems);
 
-    // Signed here, not by the model, which must not be given the name: /privacy
-    // says providers never get an identity.
+    // Signed here, not by the model: /privacy says providers are not told whose
+    // request it is.
     const content = [
       `Dear ${employer} Hiring Team,`,
       `I am applying for the ${title} position.`,

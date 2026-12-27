@@ -162,7 +162,7 @@ export async function tailorVaultWithAI(
     4. REWRITE each selected bullet to be tighter and clearer, using ONLY facts stated in that same bullet:
        - Reword every one. Put its most relevant fact first and cut filler, but keep every number and technology it names.
        - Use the job's wording only for something the bullet already says. If the job asks for something the bullet does not show, leave it out.
-       - Use strong action verbs (e.g., 'Architected', 'Spearheaded', 'Optimized').
+       - Start with a strong verb that is still true of the original: helping is not leading, and testing is not building.
        - Never add or swap a number, tool, industry, standard, scale, purpose or result, and never mention the employer or what the job needs. The candidate has to defend every line in an interview.
        - Stop where the original stops: do not tack on "ensuring ...", "improving ..." or any other benefit the bullet does not state. A short, plain bullet is fine.
     5. Return ONLY a JSON object matching this exact schema:
@@ -181,7 +181,7 @@ export async function tailorVaultWithAI(
       "projects": [ /* same shape as experiences */ ],
       "skills": [
         {
-          "category": string, // e.g. "Languages", "Frontend", "Backend", "Cloud & DevOps"
+          "category": string, // the TITLE the Vault gives these skills
           "items": string[] // relevant technical skill keywords present in the Vault that match the JD, spelled as in the Vault
         }
       ]

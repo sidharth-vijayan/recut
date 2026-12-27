@@ -62,8 +62,9 @@ is refused with a reason, never cut.
 Tailored resumes and cover letters are checked against the Vault before they are
 saved (`src/lib/vault-check.ts`). Titles and "original" lines are always the
 Vault's own text, never the model's copy of it, and a line that adds a number, a
-name or sole credit is replaced by the candidate's own (resume) or left out
-(letter). Only a letter's sentences come from the model; the rest is fixed text.
+name, sole credit or a lead, or drops a limit ("in staging"), is replaced by the
+candidate's own. What a letter's sentence says after "I" may not use any word of
+substance its Vault lines lack; the rest of the letter is written by our code.
 Chat has only its prompt to keep it honest.
 
 ### Validation (`src/lib/schemas.ts`)
