@@ -228,6 +228,13 @@ export async function tailorVaultWithAI(
       data.experiences = fromVault([entry], "experience", vaultItems);
     }
 
+    // It also forgets the languages now and then, and those belong on every resume.
+    const languages = vaultItems.find((item) => item.type === "skill" && /\blanguages?\b/i.test(item.title));
+    if (languages && !data.skills.some((group) => group.category === languages.title)) {
+      const items = bulletsOf(languages.bulletPoints).flatMap((line) => line.split(/[,;]/)).map((skill) => skill.trim());
+      data.skills.unshift({ category: languages.title, items: items.filter(Boolean) });
+    }
+
     // 3. Save the tailored draft to the database
     const savedDraft = await prisma.tailoredResume.create({
       data: {

@@ -197,6 +197,19 @@ describe("tailoring", () => {
     expect(data?.experiences).toMatchObject([{ title: job.title, tailoredBullets: ["Ran the club"] }]);
   });
 
+  it("prints the languages when the model left them out", async () => {
+    vault = [
+      { id: "c", type: "skill", title: "Programming Languages", bulletPoints: ["Python, C++", "SQL"] },
+      { id: "d", type: "skill", title: "Databases", bulletPoints: ["Postgres"] },
+    ];
+    const skills = [{ category: "Databases", items: ["Postgres"] }];
+    draft.mockResolvedValueOnce({ data: { experiences: [], projects: [], skills } });
+    expect((await tailorVaultWithAI(jd)).data?.skills).toEqual([
+      { category: "Programming Languages", items: ["Python", "C++", "SQL"] },
+      { category: "Databases", items: ["Postgres"] },
+    ]);
+  });
+
   it("shows the Vault's own titles, bullets and skills, never the model's version of them", async () => {
     vault = [
       { ...job, bulletPoints: ["Cut load time by 40%", "Built it in Django"] },
