@@ -1,7 +1,7 @@
 # Recut — measured engineering metrics
 
 Every number here comes from a file in `scripts/bench-results/` (raw output of
-`npm run bench:ai`) or from the repo itself. Re-run before quoting anything new.
+`npm run bench:ai`), from a test, or from the repo itself. Re-run before quoting anything new.
 
 Measured 21 and 27 Dec 2026, on the real `generateAIObject` pipeline with the real
 analysis prompt, fictional resume and job descriptions. Every run before
@@ -70,8 +70,27 @@ The order was swapped because of the run above: Groq first, Gemini as backup.
   out by request 19 of a run on 21 Dec. Keep a run to about 15
   (`BENCH_RUNS=15 BENCH_GAP_MS=8000 npm run bench:ai`).
 
-## Repo facts (27 Dec 2026)
+## Numbers: the Vault check (30 Dec)
 
-150+ commits since May 2026 · 153 tests (incl. a cross-account isolation suite
+388 fictional cases in `src/lib/vault-check.cases.json`, each a Vault line and
+an AI rewrite of it. `src/lib/vault-check.eval.test.ts` scores them in CI and
+fails if any count moves.
+
+| Set | False claims blocked | Honest rewrites kept |
+|---|---|---|
+| A, guided the rules | 142 of 198 (72%) | 93 of 94 |
+| B, written after the rules | 30 of 48 (63%) | 46 of 48 |
+| **Both** | **172 of 246 (70%)** | **139 of 142 (98%)** |
+
+- The version before the last rules (`7df5a22`) blocked 15 of 246 (6%) and kept
+  all 142.
+- An AI wrote both sets, and no person has labelled real output yet. Quote the
+  63% beside the 70%, and don't call either an accuracy on real resumes.
+- 12 of the 41 false letters still printed exaggerate a job title or role. The
+  app writes titles itself, so only the rest of the sentence was printed.
+
+## Repo facts (30 Dec 2026)
+
+150+ commits since May 2026 · 154 tests (incl. a cross-account isolation suite
 covering 13 write paths) · CI gate: lint, typecheck, test, build · 40 server
 actions.
