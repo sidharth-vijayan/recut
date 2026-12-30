@@ -15,10 +15,10 @@ export type VaultRow = { id: string; type: string; title: string; bulletPoints: 
 
 export const bulletsOf = (raw: unknown) => (Array.isArray(raw) ? (raw as string[]) : []);
 
-/** A Vault line that is a labelled link, "GitHub: https://...". Printed beside the title. */
+/** A Vault line that is only a link, "GitHub: https://..." or the address alone. Printed beside the title. */
 export function linkIn(line: string) {
-  const [, text, url] = line.trim().match(/^([\w ]{1,20}):\s*(https?:\/\/\S+)$/i) ?? [];
-  return url ? { text, url } : null;
+  const [, text, url] = line.trim().match(/^(?:([\w ]{1,20}):\s*)?(https?:\/\/\S+)$/i) ?? [];
+  return url ? { text: text ?? "", url } : null;
 }
 
 /** Lines the layout has its own place for. There is nothing in them to reword. */
@@ -286,7 +286,13 @@ export function isToolList(line: string) {
 /** What a cover letter can draw on: things done in a job or project, and bare names. */
 export function letterSources(items: VaultRow[]) {
   const work = items
-    .filter((item) => item.type === "experience" || item.type === "project")
+    .filter(
+      (item) =>
+        item.type === "experience" ||
+        item.type === "project" ||
+        // "Secretary at Coding Club" is work to write about, an award is not.
+        (item.type === "leadership" && / at /i.test(item.title))
+    )
     .flatMap((item) =>
       bulletsOf(item.bulletPoints)
         // Several bullets pasted into one box are several lines.

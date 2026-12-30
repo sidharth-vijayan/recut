@@ -30,7 +30,7 @@ export interface ResumeContact {
  *
  * It follows "Jake's resume", the LaTeX template most student and engineering
  * resumes use: serif, ruled headings, dates on the right, place in italics
- * underneath, one page. Still a single column with no tables or graphics, which
+ * underneath, one page. Sections come in the owner's own order. Still a single column with no tables or graphics, which
  * is what applicant tracking systems read reliably.
  *
  * Nothing is invented. The previous exporter printed "TechCorp Solutions" and
@@ -59,53 +59,59 @@ interface Link {
   url?: string;
 }
 
-/** The contact line, skipping anything the user hasn't filled in. */
-function contactParts(contact: ResumeContact): Link[] {
-  const web = (url?: string | null) => ({
-    text: url?.trim().replace(/^https?:\/\/(www\.)?|\/$/g, "") ?? "",
-    url: url?.trim(),
-  });
+const bareUrl = (url: string) => url.replace(/^https?:\/\/(www\.)?|\/$/g, "");
+
+/** The contact lines, skipping anything the user hasn't filled in. */
+function contactRows(contact: ResumeContact): Link[][] {
+  const web = (url?: string | null) => ({ text: bareUrl(url?.trim() ?? ""), url: url?.trim() });
   return [
-    { text: contact.phone?.trim() ?? "" },
-    { text: contact.email.trim(), url: `mailto:${contact.email.trim()}` },
-    web(contact.linkedinUrl),
-    web(contact.githubUrl),
-    web(contact.websiteUrl),
-    { text: contact.location?.trim() ?? "" },
-  ].filter((part) => part.text);
+    [
+      { text: contact.phone?.trim() ?? "" },
+      { text: contact.email.trim(), url: `mailto:${contact.email.trim()}` },
+      web(contact.websiteUrl),
+      { text: contact.location?.trim() ?? "" },
+    ],
+    [web(contact.linkedinUrl), web(contact.githubUrl)],
+  ]
+    .map((row) => row.filter((part) => part.text))
+    .filter((row) => row.length > 0);
 }
 
-/** One job, project or school. Every field is a piece of the Vault's own text. */
+/** One job, project, school or role. Every field is a piece of the Vault's own text. */
 interface Entry {
   title: string;
-  /** After the title, in plain type: "Sharjah". */
-  beside: string;
-  links: Link[];
-  dates: string;
-  /** In italics under the title: the employer, or the degree. */
+  /** The employer, the degree, or the role in a club. */
   under: string;
-  grade: string;
-  bullets: string[];
-  tools: string;
+  place: string;
+  dates: string;
+  links: Link[];
+  tools: string[];
+  lines: string[];
 }
 
 const SCHOOL =
   /universit|college|school|institut|academy|vidya|polytechnic|\b(IIT|NIT|IIIT|MIT|VIT|BITS)\b/i;
 
+type EntryType = "job" | "project" | "school" | "role" | "paper";
+
 /**
- * Split a Vault title, "Role at Company (dates)" or "Degree, School, City
+ * Split a Vault title, "Role at Company, City (dates)" or "Degree, School, City
  * (dates)", into the places the layout has for it. A title written any other
  * way is printed whole, in bold.
  */
-export function entryFrom(type: "job" | "project" | "school", fullTitle: string, lines: string[]): Entry {
+export function entryFrom(type: EntryType, fullTitle: string, lines: string[]): Entry {
   const [, name, dates = ""] = fullTitle.trim().match(/^([^]*?)\s*(?:\(([^()]*\d{4}[^()]*)\))?$/)!;
   const entry: Entry = {
-    title: name || fullTitle, beside: "", links: [], dates, under: "", grade: "", bullets: [], tools: "",
+    title: name || fullTitle, under: "", place: "", dates: dates.replace(/\s+-\s+/g, " – "), links: [], tools: [], lines: [],
   };
 
+  const [, role, org] = name.match(/^(.+?) at (.+)$/i) ?? [];
+  if (type === "role" && org) Object.assign(entry, { title: org, under: role });
   if (type === "job") {
-    const [, role, company] = name.match(/^(.+?) at (.+)$/i) ?? name.match(/^(.+?), (.+)$/) ?? [];
-    if (company) Object.assign(entry, { title: role, under: company });
+    const [, title, where] = role ? ["", role, org] : name.match(/^(.+?), (.+)$/) ?? [];
+    // "Acme, Inc., Pune": the first comma belongs to the company.
+    const [, company, place = ""] = where?.match(/^(.+?(?:, (?:inc|llc|ltd|pvt)\b[^,]*)*)(?:, (.+))?$/i) ?? [];
+    if (company) Object.assign(entry, { title, under: company, place });
   }
   if (type === "school") {
     const parts = name.split(", ");
@@ -114,60 +120,171 @@ export function entryFrom(type: "job" | "project" | "school", fullTitle: string,
     if (at > 0) {
       entry.title = parts[at];
       entry.under = parts.slice(0, at).join(", ");
-      entry.beside = parts.slice(at + 1).join(", ");
+      entry.place = parts.slice(at + 1).join(", ");
     }
   }
 
   for (const line of lines) {
     const link = linkIn(line);
-    if (link) entry.links.push(link);
-    else if (!entry.tools && isToolList(line.trim())) entry.tools = line;
-    else if (type === "school" && !entry.grade && line.length <= 25) entry.grade = line;
-    else entry.bullets.push(line);
+    if (link) entry.links.push({ ...link, text: link.text || bareUrl(link.url) });
+    else if (type === "project" && entry.tools.length === 0 && isToolList(line.trim())) {
+      entry.tools = line.slice(line.indexOf(":") + 1).split(",").map((tool) => tool.trim());
+    } else entry.lines.push(line);
   }
   return entry;
 }
 
-interface Section {
-  heading: string;
-  entries: Entry[];
-  skills: TailoredResumeData["skills"];
+interface Run {
+  text: string;
+  bold?: boolean;
+  italics?: boolean;
+  url?: string;
+}
+
+/** One printed line, or paragraph: what both files are made of. */
+interface Row {
+  left: Run[];
+  right?: Run[];
+  size: number;
+  bullet?: boolean;
+  /** Space above it, in millimetres. */
+  above?: number;
+}
+
+/** Type sizes in points, before the page is fitted. */
+const SIZE = { name: 24.5, heading: 12.5, title: 10.9, body: 10 };
+
+const bold = (text: string): Run => ({ text, bold: true });
+const italic = (text: string): Run => ({ text, italics: true });
+const linkRuns = (links: Link[]) => links.flatMap((link, i) => (i ? [{ text: " | " }, link] : [link]));
+
+/** The first percentage, multiple or "4,000+" in a line: what a reader should see first. */
+const KEY_RESULT = /\d[\d.,]*(?:%|x\b|\+)?(?: to \d[\d.,]*)?(?:%|x\b|\+)(?! CI)/;
+
+function bulletRuns(text: string): Run[] {
+  const label = text.match(/^(?:relevant )?coursework:/i)?.[0];
+  if (label || isToolList(text.trim())) {
+    const at = label?.length ?? text.indexOf(":") + 1;
+    return [bold(text.slice(0, at)), { text: text.slice(at) }];
+  }
+  const found = text.match(KEY_RESULT);
+  if (!found) return [{ text }];
+  const at = found.index! + found[0].length;
+  return [{ text: text.slice(0, found.index) }, bold(found[0]), { text: text.slice(at) }];
+}
+
+/** The lines of one entry. `isFirst` has the section heading right above it. */
+function rowsOf(type: EntryType, entry: Entry, isFirst: boolean): Row[] {
+  const { title, under, place, dates, links, tools } = entry;
+  const above = isFirst ? 0 : 1.4;
+  let { lines } = entry;
+  const bullets = () => lines.map((line): Row => ({ left: bulletRuns(line), size: SIZE.body, bullet: true }));
+  const right = [...linkRuns(links), ...(links.length && dates ? [{ text: " | " }] : []), ...(dates ? [{ text: dates }] : [])];
+
+  if (type === "paper") {
+    // "Title, First Author, IEEE ICCUBEA 2026, DOI: 10.1109/..."
+    const left = [bold(title), ...lines.map((text, i) => ({ text: `, ${text}`, italics: i > 0 && i === lines.length - 1 }))];
+    for (const { text, url = "" } of links) {
+      left.push({ text: `, ${text === bareUrl(url) ? "" : `${text}: `}` }, { text: bareUrl(url).replace(/^doi\.org\//, ""), url });
+    }
+    return [{ left, size: SIZE.body, above }];
+  }
+  if (type === "project") {
+    // One line: tools that do not fit are left off, last first. The skills list has them.
+    const kept = [...tools];
+    const left = () => [bold(title), ...(kept.length ? [{ text: " | " }, italic(kept.join(", "))] : [])];
+    while (kept.length > 0 && widthOf(left()) + widthOf(right) + 4 > BODY_WIDTH) kept.pop();
+    return [{ left: left(), right, size: SIZE.body, above }, ...bullets()];
+  }
+
+  // A grade sits beside the degree it belongs to.
+  if (type === "school") {
+    const grade = lines.find((line) => line.length <= 25);
+    lines = lines.filter((line) => line !== grade);
+    const degree = [under, grade].filter(Boolean).join(", ");
+    if (lines.length === 0) {
+      const left = [bold(title), ...(place ? [{ text: `, ${place}` }] : []), ...(degree ? [{ text: " | " }, italic(degree)] : [])];
+      return [{ left, right, size: SIZE.body, above }];
+    }
+    return [...twoLines(title, degree, place, right, above), ...bullets()];
+  }
+  if (type === "job") {
+    // The other way round: dates first, place underneath.
+    const second: Row[] = under
+      ? [{ left: [italic(under)], right: place ? [italic(place)] : [], size: SIZE.body }]
+      : [];
+    return [{ left: [bold(title)], right, size: SIZE.title, above }, ...second, ...bullets()];
+  }
+  // A club or an award. With no role and one thing to say, it says it on the same line.
+  const said = under || (lines.length === 1 ? lines[0] : "");
+  if (!under && said) lines = [];
+  return [{ left: [bold(title), ...(said ? [{ text: " | " }, italic(said)] : [])], right, size: SIZE.body, above }, ...bullets()];
+}
+
+function twoLines(title: string, degree: string, place: string, right: Run[], above: number): Row[] {
+  if (!place && !degree) return [{ left: [bold(title)], right, size: SIZE.title, above }];
+  return [
+    { left: [bold(title)], right: place ? [{ text: place }] : right, size: SIZE.title, above },
+    { left: [italic(degree)], right: place ? right.map((run) => ({ ...run, italics: true })) : [], size: SIZE.body },
+  ];
 }
 
 /** What both files print, in order. A section with nothing in it is left out. */
-function sectionsOf(data: TailoredResumeData): Section[] {
-  const worked = (type: "job" | "project", from: TailoredResumeData["projects"]) =>
-    from.map((e) =>
-      entryFrom(type, e.title, e.tailoredBullets.length > 0 ? e.tailoredBullets : e.originalBullets)
-    );
+function sectionsOf(data: TailoredResumeData): { heading: string; rows: Row[] }[] {
+  const section = (heading: string, type: EntryType, from: { title: string; lines: string[] }[]) => ({
+    heading,
+    rows: from.flatMap(({ title, lines }, i) => rowsOf(type, entryFrom(type, title, lines), i === 0)),
+  });
+  const worked = (from: TailoredResumeData["projects"]) =>
+    from.map((e) => ({ title: e.title, lines: e.tailoredBullets.length > 0 ? e.tailoredBullets : e.originalBullets }));
+  // Printed as the Vault has it, never tailored.
+  const asIs = (from: TailoredResumeData["education"]) => from.map((e) => ({ title: e.title, lines: e.details }));
+  const isAward = data.leadership.some((e) => !/ at /i.test(e.title));
+
   return [
-    { heading: "Experience", entries: worked("job", data.experiences), skills: [] },
-    { heading: "Projects", entries: worked("project", data.projects), skills: [] },
-    { heading: "Skills", entries: [], skills: data.skills.filter((g) => g.items.length > 0) },
-    // Printed as given, never tailored.
+    section("Education", "school", asIs(data.education)),
+    section("Experience", "job", worked(data.experiences)),
+    section("Projects", "project", worked(data.projects)),
     {
-      heading: "Education",
-      entries: data.education.map((e) => entryFrom("school", e.title, e.details)),
-      skills: [],
+      heading: "Technical Skills",
+      rows: data.skills
+        .filter((group) => group.items.length > 0)
+        .map(({ category, items }) => ({ left: [bold(category), { text: `: ${items.join(", ")}` }], size: SIZE.body })),
     },
-  ].filter((s) => s.entries.length + s.skills.length > 0);
+    section(data.publications.length > 1 ? "Publications" : "Publication", "paper", asIs(data.publications)),
+    section(isAward ? "Leadership and Achievements" : "Leadership", "role", asIs(data.leadership)),
+  ].filter((s) => s.rows.length > 0);
 }
 
-/** "Technologies: Python, SQL" is set as a bold label and its list. */
-const splitLabel = (line: string) => {
-  const at = line.indexOf(":") + 1;
-  return [line.slice(0, at), line.slice(at)];
-};
+// ---------------------------------------------------------------------------
+// The page, in millimetres. A4, with the text set in a little from the rules.
+// ---------------------------------------------------------------------------
 
-/** Type sizes in points, before the page is fitted. */
-const SIZE = { name: 25, nameSmall: 18, heading: 12, title: 11.5, under: 10.5, body: 10 };
+const PAGE = { width: 210, height: 297, margin: 12.7 };
+const CONTENT_WIDTH = PAGE.width - PAGE.margin * 2;
+const INSET = { left: 3.5, right: 1.5, bullet: 8.5, text: 11.5 };
+const BODY_WIDTH = CONTENT_WIDTH - INSET.left - INSET.right;
+
+/**
+ * How wide a run prints, leaving `doc` set to its type. jsPDF's own getTextWidth
+ * counts kerning that it then does not print, and its letter widths are rounded
+ * down by some 0.3%, so what follows would overlap.
+ */
+function measure(doc: jsPDF, run: Run, size: number) {
+  doc.setFont("times", styleOf(run)).setFontSize(size);
+  return (doc.getStringUnitWidth(run.text, { doKerning: false }) * 1.0035 * size) / doc.internal.scaleFactor;
+}
+const ruler = new jsPDF({ unit: "mm" });
+const widthOf = (runs: Run[]) =>
+  runs.reduce((sum, run) => sum + measure(ruler, { ...run, text: pdfSafe(run.text) }, SIZE.body), 0);
+const styleOf = (run: Run) => (run.bold ? "bold" : run.italics ? "italic" : "normal");
 
 // ---------------------------------------------------------------------------
 // DOCX
 // ---------------------------------------------------------------------------
 
 const FONT = "Times New Roman";
-const TWIPS = 56.7; // per millimetre
+const twips = (mm: number) => Math.round(mm * 56.7);
 
 export async function buildResumeDocx(
   rawData: TailoredResumeData,
@@ -176,100 +293,50 @@ export async function buildResumeDocx(
   const [data, contact] = cleaned(rawData, rawContact, withoutControls);
   // Times New Roman and the PDF's Times take the same room, so what fits there fits here.
   const { scale } = fitted(...cleaned(rawData, rawContact, pdfSafe));
-  const margin = Math.round(PAGE.margin * TWIPS);
-  const right = [{ type: TabStopType.RIGHT, position: Math.round(CONTENT_WIDTH * TWIPS) }];
 
-  const run = (text: string, size: number, style: { bold?: boolean; italics?: boolean; smallCaps?: boolean; underline?: object } = {}) =>
-    new TextRun({ text, size: Math.round(size * scale * 2), font: FONT, ...style });
-  const linked = ({ text, url }: Link, size: number, underline?: object) =>
-    url
-      ? new ExternalHyperlink({ link: url, children: [run(text, size, { underline })] })
-      : run(text, size);
+  const print = (runs: Run[], size: number) =>
+    runs.map(({ text, url, ...style }) => {
+      const run = new TextRun({ text, size: Math.round(size * scale * 2), font: FONT, ...style, underline: url ? {} : undefined });
+      return url ? new ExternalHyperlink({ link: url, children: [run] }) : run;
+    });
 
   const children: Paragraph[] = [
-    new Paragraph({
-      alignment: AlignmentType.CENTER,
-      children: [run(contact.name, SIZE.name, { smallCaps: true })],
-    }),
-    new Paragraph({
-      alignment: AlignmentType.CENTER,
-      children: contactParts(contact).flatMap((part, i) => [
-        ...(i ? [run("  |  ", SIZE.body)] : []),
-        linked(part, SIZE.body),
-      ]),
-    }),
+    new Paragraph({ alignment: AlignmentType.CENTER, children: print([bold(contact.name)], SIZE.name) }),
+    ...contactRows(contact).map(
+      (row) => new Paragraph({ alignment: AlignmentType.CENTER, children: print(linkRuns(row), SIZE.body) })
+    ),
   ];
 
-  for (const section of sectionsOf(data)) {
+  for (const { heading, rows } of sectionsOf(data)) {
     children.push(
       new Paragraph({
-        spacing: { before: Math.round(160 * scale), after: Math.round(50 * scale) },
+        spacing: { before: twips(2 * scale), after: twips(0.8 * scale) },
         keepNext: true,
-        border: { bottom: { color: "000000", space: 1, style: BorderStyle.SINGLE, size: 6 } },
-        children: [run(section.heading.toUpperCase(), SIZE.heading, { bold: true })],
+        border: { bottom: { color: "000000", space: 1, style: BorderStyle.SINGLE, size: 4 } },
+        children: [new TextRun({ text: heading, smallCaps: true, size: Math.round(SIZE.heading * scale * 2), font: FONT })],
       })
     );
-
-    for (const { category, items } of section.skills) {
-      const indent = Math.round(CONTENT_WIDTH * SKILL_COLUMN * TWIPS);
+    rows.forEach((row, i) => {
       children.push(
         new Paragraph({
-          indent: { left: indent, hanging: indent },
-          children: [run(`${category}:`, SIZE.body, { bold: true }), run(`\t${items.join(", ")}`, SIZE.body)],
-        })
-      );
-    }
-
-    section.entries.forEach((entry, i) => {
-      children.push(
-        new Paragraph({
-          tabStops: right,
-          keepNext: true,
-          spacing: { before: i ? Math.round(80 * scale) : 0 },
+          keepNext: !row.bullet && rows[i + 1]?.bullet,
+          spacing: { before: twips((row.above ?? 0) * scale) },
+          tabStops: [{ type: TabStopType.RIGHT, position: twips(CONTENT_WIDTH - INSET.right) }],
+          ...(row.bullet
+            ? { bullet: { level: 0 }, indent: { left: twips(INSET.text), hanging: twips(INSET.text - INSET.bullet) } }
+            : { indent: { left: twips(INSET.left) } }),
           children: [
-            run(entry.title, SIZE.title, { bold: true }),
-            ...(entry.beside ? [run(`  |  ${entry.beside}`, SIZE.title)] : []),
-            ...entry.links.flatMap((link) => [run("  |  ", SIZE.body), linked(link, SIZE.body, {})]),
-            ...(entry.dates ? [run(`\t${entry.dates}`, SIZE.title)] : []),
+            ...print(row.left, row.size),
+            ...(row.right?.length ? print([{ text: "\t" }, ...row.right], row.size) : []),
           ],
         })
       );
-      if (entry.under || entry.grade) {
-        children.push(
-          new Paragraph({
-            tabStops: right,
-            children: [
-              run(entry.under, SIZE.under, { italics: true }),
-              ...(entry.grade ? [run(`\t${entry.grade}`, SIZE.body, { italics: true })] : []),
-            ],
-          })
-        );
-      }
-      for (const bullet of entry.bullets) {
-        children.push(
-          new Paragraph({
-            bullet: { level: 0 },
-            indent: { left: Math.round(5 * TWIPS), hanging: Math.round(3.5 * TWIPS) },
-            children: [run(bullet, SIZE.body)],
-          })
-        );
-      }
-      if (entry.tools) {
-        const [label, list] = splitLabel(entry.tools);
-        children.push(
-          new Paragraph({
-            children: [
-              run(label, SIZE.body, { bold: true, italics: true }),
-              run(list, SIZE.body, { italics: true }),
-            ],
-          })
-        );
-      }
     });
   }
 
+  const margin = twips(PAGE.margin);
   const page = {
-    size: { width: Math.round(PAGE.width * TWIPS), height: Math.round(PAGE.height * TWIPS) },
+    size: { width: twips(PAGE.width), height: twips(PAGE.height) },
     margin: { top: margin, bottom: margin, left: margin, right: margin },
   };
   return Packer.toBuffer(new Document({ sections: [{ properties: { page }, children }] }));
@@ -278,11 +345,6 @@ export async function buildResumeDocx(
 // ---------------------------------------------------------------------------
 // PDF
 // ---------------------------------------------------------------------------
-
-const PAGE = { width: 210, height: 297, margin: 12.7 }; // A4, millimetres
-const CONTENT_WIDTH = PAGE.width - PAGE.margin * 2;
-/** Share of the width the bold skill headings get. */
-const SKILL_COLUMN = 0.26;
 
 /** Everything except the Windows-1252 characters the built-in PDF font has. */
 const OUTSIDE_PDF_FONT =
@@ -350,11 +412,11 @@ function fitted(data: TailoredResumeData, contact: ResumeContact) {
 function draw(data: TailoredResumeData, contact: ResumeContact, scale: number) {
   const doc = new jsPDF({ unit: "mm", format: "a4" });
   const { margin } = PAGE;
-  const end = PAGE.width - margin;
-  /** Height of a printed line, in millimetres. */
-  const high = (size: number) => size * scale * 0.3528 * 1.13;
-  const type = (style: "normal" | "bold" | "italic" | "bolditalic", size: number) =>
-    doc.setFont("times", style).setFontSize(size * scale);
+  /** Height of a printed line, and how far down it the letters stand. */
+  const high = (size: number) => size * scale * 0.3528 * 1.16;
+  const base = (size: number) => y + high(size) * 0.78;
+  const width = (run: Run, size: number) => measure(doc, run, size * scale);
+  const total = (runs: Run[], size: number) => runs.reduce((sum, run) => sum + width(run, size), 0);
   let y = margin; // the top of the next line
 
   /** Start a new page when the next block would overflow the bottom margin. */
@@ -364,154 +426,112 @@ function draw(data: TailoredResumeData, contact: ResumeContact, scale: number) {
       y = margin;
     }
   };
-  /** Print lines of the current type from `x`, and move below them. */
-  const print = (lines: string[], x: number, size: number) => {
-    for (const line of lines) {
-      ensureSpace(high(size));
-      doc.text(line, x, y + high(size) * 0.78);
-      y += high(size);
+
+  /** Print runs side by side from `x`, on the line at `y`. */
+  const print = (runs: Run[], x: number, size: number) => {
+    for (const run of runs) {
+      const wide = width(run, size); // sets the type as well
+      doc.text(run.text, x, base(size));
+      if (run.url) {
+        doc.setLineWidth(0.15).line(x, base(size) + 0.6, x + wide, base(size) + 0.6);
+        doc.link(x, y, wide, high(size), { url: run.url });
+      }
+      x += wide;
     }
   };
-  const wrap = (text: string, width: number): string[] => doc.splitTextToSize(text, width);
-  /** Print beside the last line, against the right margin. */
-  const printRight = (text: string, size: number) =>
-    doc.text(text, end, y - high(size) * 0.22, { align: "right" });
 
-  // Name in small capitals: capitals as typed, the rest as smaller ones.
-  const runs = contact.name.match(/\p{Lu}+|\P{Lu}+/gu) ?? [];
-  const sizeOf = (part: string) => (/\p{Lu}/u.test(part) ? SIZE.name : SIZE.nameSmall);
-  const widthOf = (part: string) => type("normal", sizeOf(part)).getTextWidth(part.toUpperCase());
-  const nameWidth = runs.reduce((sum, part) => sum + widthOf(part), 0);
-  const shrink = Math.min(1, CONTENT_WIDTH / nameWidth);
-  let x = (PAGE.width - nameWidth * shrink) / 2;
-  for (const part of runs) {
-    const width = widthOf(part) * shrink;
-    doc.setFontSize(sizeOf(part) * scale * shrink);
-    doc.text(part.toUpperCase(), x, y + high(SIZE.name) * 0.72);
-    x += width;
-  }
-  y += high(SIZE.name);
-
-  // Contact details, centred, on a second line only if they need one.
-  type("normal", SIZE.body);
-  const GAP = "  |  ";
-  const rows: Link[][] = [[]];
-  const rowWidth = (row: Link[]) => doc.getTextWidth(row.map((part) => part.text).join(GAP));
-  for (const part of contactParts(contact)) {
-    const row = rows.at(-1)!;
-    if (row.length && rowWidth([...row, part]) > CONTENT_WIDTH) rows.push([part]);
-    else row.push(part);
-  }
-  for (const row of rows) {
-    x = (PAGE.width - rowWidth(row)) / 2;
-    const base = y + high(SIZE.body) * 0.78;
-    row.forEach((part, i) => {
-      const text = i ? GAP + part.text : part.text;
-      doc.text(text, x, base);
-      const width = doc.getTextWidth(text);
-      const own = doc.getTextWidth(part.text);
-      if (part.url) doc.link(x + width - own, y, own, high(SIZE.body), { url: part.url });
-      x += width;
-    });
-    y += high(SIZE.body);
-  }
-
-  const printEntry = (entry: Entry) => {
-    type("normal", SIZE.title);
-    const datesWidth = entry.dates ? doc.getTextWidth(entry.dates) + 4 : 0;
-    type("bold", SIZE.title);
-    const title = wrap(entry.title, CONTENT_WIDTH - datesWidth);
-    // The title never ends a page alone.
-    ensureSpace(title.length * high(SIZE.title) + high(SIZE.under) + high(SIZE.body));
-    print(title, margin, SIZE.title);
-    x = margin + doc.getTextWidth(title.at(-1)!);
-    const dated = y - high(SIZE.title) * 0.22;
-
-    // What sits beside the title drops to a line of its own when there is no room.
-    const beside = (text: string, size: number, url?: string) => {
-      type("normal", size);
-      const width = doc.getTextWidth(GAP + text);
-      if (x + width > end - datesWidth) {
-        y += high(size);
-        x = margin - doc.getTextWidth(GAP);
+  /** Break runs into lines. A word keeps together across a change of style, as in "**37%**,". */
+  const wrap = (runs: Run[], room: number, size: number): Run[][] => {
+    const lines: Run[][] = [[]];
+    let x = 0;
+    const place = (word: Run[]) => {
+      for (const part of word) {
+        const last = lines.at(-1)!.at(-1);
+        if (last && last.url === part.url && styleOf(last) === styleOf(part)) last.text += part.text;
+        else lines.at(-1)!.push({ ...part });
       }
-      const base = y - high(SIZE.title) * 0.22;
-      if (x >= margin) doc.text(GAP, x, base);
-      x += doc.getTextWidth(GAP);
-      doc.text(text, x, base);
-      const own = doc.getTextWidth(text);
-      if (url) {
-        doc.setLineWidth(0.15).line(x, base + 0.6, x + own, base + 0.6);
-        doc.link(x, base - high(size) * 0.8, own, high(size), { url });
-      }
-      x += own;
     };
-    if (entry.beside) beside(entry.beside, SIZE.title);
-    for (const link of entry.links) beside(link.text, SIZE.body, link.url);
-    type("normal", SIZE.title);
-    if (entry.dates) doc.text(entry.dates, end, dated, { align: "right" });
-
-    if (entry.under || entry.grade) {
-      type("italic", SIZE.body);
-      const gradeWidth = entry.grade ? doc.getTextWidth(entry.grade) + 4 : 0;
-      type("italic", SIZE.under);
-      print(entry.under ? wrap(entry.under, CONTENT_WIDTH - gradeWidth) : [""], margin, SIZE.under);
-      type("italic", SIZE.body);
-      if (entry.grade) printRight(entry.grade, SIZE.under);
+    const pieces = runs.flatMap((run) => (run.text.match(/\n|[^\s]+ *| +/g) ?? []).map((text) => ({ ...run, text })));
+    const words: Run[][] = [];
+    for (const piece of pieces) {
+      const before = words.at(-1)?.at(-1)?.text;
+      if (before && !/\s$/.test(before) && piece.text !== "\n") words.at(-1)!.push(piece);
+      else words.push([piece]);
     }
-
-    type("normal", SIZE.body);
-    for (const bullet of entry.bullets) {
-      const lines = wrap(bullet, CONTENT_WIDTH - 5);
-      ensureSpace(lines.length * high(SIZE.body));
-      doc.text("•", margin + 1.5, y + high(SIZE.body) * 0.78);
-      print(lines, margin + 5, SIZE.body);
+    for (const word of words) {
+      if (word[0].text === "\n") {
+        lines.push([]);
+        x = 0;
+        continue;
+      }
+      const bare = word.map((part, i) => (i === word.length - 1 ? { ...part, text: part.text.trimEnd() } : part));
+      if (x > 0 && x + total(bare, size) > room) {
+        lines.push([]);
+        x = 0;
+      }
+      if (word.length === 1 && total(bare, size) > room) {
+        // A word longer than the line, a bare link usually.
+        const cut: string[] = doc.splitTextToSize(bare[0].text, room);
+        cut.forEach((text, i) => {
+          if (i) lines.push([]);
+          place([{ ...word[0], text }]);
+          x = width({ ...word[0], text }, size);
+        });
+        continue;
+      }
+      place(word);
+      x += total(word, size);
     }
-
-    if (entry.tools) {
-      const [label, list] = splitLabel(entry.tools);
-      type("bolditalic", SIZE.body);
-      const labelWidth = doc.getTextWidth(label);
-      type("italic", SIZE.body);
-      // The first line is shorter by the label, the rest use the full width.
-      const [first] = wrap(list.trim(), CONTENT_WIDTH - labelWidth - 1);
-      const rest = list.trim().slice(first.length).trim();
-      ensureSpace(high(SIZE.body) * 2);
-      type("bolditalic", SIZE.body).text(label, margin, y + high(SIZE.body) * 0.78);
-      type("italic", SIZE.body);
-      print([first], margin + labelWidth + 1, SIZE.body);
-      if (rest) print(wrap(rest, CONTENT_WIDTH), margin, SIZE.body);
-    }
+    for (const line of lines) if (line.length) line.at(-1)!.text = line.at(-1)!.text.trimEnd();
+    return lines;
   };
 
-  for (const section of sectionsOf(data)) {
+  const centred = (runs: Run[], size: number) => print(runs, (PAGE.width - total(runs, size)) / 2, size);
+
+  // The name, smaller if it would not fit on one line.
+  const name = [bold(contact.name)];
+  centred(name, SIZE.name * Math.min(1, CONTENT_WIDTH / total(name, SIZE.name)));
+  y += high(SIZE.name);
+  for (const row of contactRows(contact)) {
+    for (const line of wrap(linkRuns(row), CONTENT_WIDTH, SIZE.body)) {
+      centred(line, SIZE.body);
+      y += high(SIZE.body);
+    }
+  }
+
+  for (const { heading, rows } of sectionsOf(data)) {
     // Itself plus the start of what is under it, so it never ends a page alone.
     ensureSpace(20);
-    y += 2.8 * scale;
-    type("bold", SIZE.heading);
-    print([section.heading.toUpperCase()], margin, SIZE.heading);
-    y += 0.4;
-    doc.setDrawColor(0).setLineWidth(0.25).line(margin, y, end, y);
-    y += 1 * scale;
-
-    const column = CONTENT_WIDTH * SKILL_COLUMN;
-    for (const { category, items } of section.skills) {
-      type("bold", SIZE.body);
-      const label = `${category}:`;
-      // A long heading leaves no room beside it, so its skills start underneath.
-      const isLong = doc.getTextWidth(label) > column - 2;
-      const labelLines = wrap(label, CONTENT_WIDTH);
-      ensureSpace((labelLines.length + 1) * high(SIZE.body));
-      print(labelLines, margin, SIZE.body);
-      if (!isLong) y -= high(SIZE.body);
-      type("normal", SIZE.body);
-      print(wrap(items.join(", "), CONTENT_WIDTH - column), margin + column, SIZE.body);
+    y += 2 * scale;
+    // Small capitals: capitals as typed, the rest as smaller ones.
+    let x = margin;
+    for (const part of heading.match(/[A-Z]|[^A-Z]+/g)!) {
+      const run = { text: part.toUpperCase() };
+      const size = SIZE.heading * (/[A-Z]/.test(part) ? 1 : 0.8);
+      const wide = width(run, size);
+      doc.text(run.text, x, base(SIZE.heading));
+      x += wide;
     }
+    y += high(SIZE.heading);
+    doc.setDrawColor(0).setLineWidth(0.15).line(margin, y, PAGE.width - margin, y);
+    y += 0.9 * scale;
 
-    section.entries.forEach((entry, i) => {
-      if (i) y += 1.4 * scale;
-      printEntry(entry);
-    });
+    for (const { left, right = [], size, bullet, above = 0 } of rows) {
+      const from = margin + (bullet ? INSET.text : INSET.left);
+      const end = PAGE.width - margin - INSET.right;
+      const rightWidth = total(right, size);
+      const lines = wrap(left, end - from - (rightWidth ? rightWidth + 4 : 0), size);
+      // A title never ends a page alone.
+      ensureSpace(above * scale + lines.length * high(size) + (bullet ? 0 : high(SIZE.body)));
+      y += above * scale;
+      if (bullet) print([{ text: "•" }], margin + INSET.bullet, size);
+      lines.forEach((line, i) => {
+        ensureSpace(high(size));
+        print(line, from, size);
+        if (i === 0) print(right, end - rightWidth, size);
+        y += high(size);
+      });
+    }
   }
   return doc;
 }

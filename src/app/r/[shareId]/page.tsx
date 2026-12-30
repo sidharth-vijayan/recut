@@ -36,20 +36,22 @@ export default async function SharedResumePage({
           </p>
         </header>
 
-        {data.education.length > 0 && (
-          <Section title="Education">
-            <EntryList
-              entries={data.education.map((e) => ({
-                title: e.title,
-                tailoredBullets: e.details,
-                originalBullets: [],
-              }))}
-            />
+        <AsWritten title="Education" entries={data.education} />
+
+        {data.experiences.length > 0 && (
+          <Section title="Experience">
+            <EntryList entries={data.experiences} />
+          </Section>
+        )}
+
+        {data.projects.length > 0 && (
+          <Section title="Projects">
+            <EntryList entries={data.projects} />
           </Section>
         )}
 
         {data.skills.length > 0 && (
-          <Section title="Skills">
+          <Section title="Technical Skills">
             <dl className="space-y-1.5">
               {data.skills.map((group) => (
                 <div key={group.category} className="text-sm">
@@ -65,17 +67,8 @@ export default async function SharedResumePage({
           </Section>
         )}
 
-        {data.experiences.length > 0 && (
-          <Section title="Experience">
-            <EntryList entries={data.experiences} />
-          </Section>
-        )}
-
-        {data.projects.length > 0 && (
-          <Section title="Projects">
-            <EntryList entries={data.projects} />
-          </Section>
-        )}
+        <AsWritten title="Publications" entries={data.publications} />
+        <AsWritten title="Leadership" entries={data.leadership} />
       </article>
 
       <footer className="mx-auto mt-6 max-w-3xl text-center">
@@ -97,6 +90,16 @@ export default async function SharedResumePage({
         </p>
       </footer>
     </div>
+  );
+}
+
+/** Printed as the Vault has it: these are never tailored. */
+function AsWritten({ title, entries }: { title: string; entries: { title: string; details: string[] }[] }) {
+  if (entries.length === 0) return null;
+  return (
+    <Section title={title}>
+      <EntryList entries={entries.map((e) => ({ title: e.title, tailoredBullets: e.details, originalBullets: [] }))} />
+    </Section>
   );
 }
 

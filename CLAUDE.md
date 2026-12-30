@@ -151,9 +151,10 @@ npx prisma db execute --file prisma/supabase.sql   # new Supabase project: bucke
 Deliberate scope cuts, not broken code. Add when the pain is real, not before.
 
 1. **Export templates** — one layout in `src/lib/resume-document.ts`, modelled on
-   "Jake's resume", the LaTeX template the owner's own resume uses. It does not
-   copy the look of an uploaded file. Vault titles are split into its places by
-   `entryFrom`; "GitHub: https://..." lines print beside the title.
+   "Jake's resume", the LaTeX template the owner's own resumes use (in Times, not
+   LaTeX's font). It does not copy the look of an uploaded file. Vault titles are
+   split into its places by `entryFrom`; "GitHub: https://..." lines print beside
+   the title. Education, publications and leadership are printed as written.
 2. **Chat history** — per-session only. Needs a `ChatMessage` model + migration +
    load/save wiring. ~2h. Do it if chat gets heavy use.
 3. **Pagination** — drafts and letters cap at 50 rows, interview sessions at 25;

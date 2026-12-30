@@ -266,13 +266,17 @@ Requirements:
             </div>
           ))}
 
-          {/* Education — copied from the Vault as written, never rewritten */}
-          {tailoredData.education.length > 0 && (
-            <div className="rounded-xl border bg-card p-6 shadow-sm space-y-4">
+          {/* Copied from the Vault as written, never rewritten */}
+          {([
+            ["Education", tailoredData.education],
+            ["Publications", tailoredData.publications],
+            ["Leadership", tailoredData.leadership],
+          ] as const).map(([heading, entries]) => entries.length > 0 && (
+            <div key={heading} className="rounded-xl border bg-card p-6 shadow-sm space-y-4">
               <h3 className="text-lg font-bold text-foreground border-b pb-3">
-                Education <span className="text-xs font-normal text-muted-foreground">(from your Vault, unchanged)</span>
+                {heading} <span className="text-xs font-normal text-muted-foreground">(from your Vault, unchanged)</span>
               </h3>
-              {tailoredData.education.map((edu, i) => (
+              {entries.map((edu, i) => (
                 <div key={i}>
                   <h4 className="text-sm font-bold text-foreground">{edu.title}</h4>
                   <ul className="mt-1 list-disc space-y-1 pl-5 text-sm text-muted-foreground">
@@ -281,7 +285,7 @@ Requirements:
                 </div>
               ))}
             </div>
-          )}
+          ))}
 
           {/* Technical Skills Tag Summary */}
           {tailoredData.skills.length > 0 && (

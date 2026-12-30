@@ -125,6 +125,8 @@ const tailoredEntrySchema = z.object({
   tailoredBullets: stringList,
 });
 
+const asWrittenSchema = z.array(z.object({ title: z.string(), details: stringList })).default([]);
+
 export const tailoredResumeSchema = z.object({
   jobTitle: z.string().default("Tailored resume"),
   // Printed in the file name an employer sees, so never a stand-in name.
@@ -143,9 +145,9 @@ export const tailoredResumeSchema = z.object({
   // Copied verbatim from the Vault, never sent through the model: degrees,
   // dates and grades are facts, not something to "tailor". Defaults to [] so
   // drafts saved before this field existed still parse.
-  education: z
-    .array(z.object({ title: z.string(), details: stringList }))
-    .default([]),
+  education: asWrittenSchema,
+  publications: asWrittenSchema,
+  leadership: asWrittenSchema,
 });
 export type TailoredResumeData = z.infer<typeof tailoredResumeSchema>;
 
@@ -224,9 +226,12 @@ export const bulletInput = z
   .min(3, "A bullet point needs at least a few characters.")
   .max(2000, "That bullet point is too long.");
 
+export const VAULT_TYPES = ["experience", "project", "skill", "education", "publication", "leadership"] as const;
+export type VaultItemType = (typeof VAULT_TYPES)[number];
+
 export const vaultItemInput = z.object({
   id: z.string().optional(),
-  type: z.enum(["experience", "project", "skill", "education"]),
+  type: z.enum(VAULT_TYPES),
   title: shortTextInput,
   bulletPoints: z
     .array(z.string().trim().max(2000, "Keep each bullet point under 2,000 characters."))

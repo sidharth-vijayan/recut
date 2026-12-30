@@ -91,6 +91,6 @@ fails if any count moves.
 
 ## Repo facts (30 Dec 2026)
 
-150+ commits since May 2026 · 154 tests (incl. a cross-account isolation suite
+150+ commits since May 2026 · 155 tests (incl. a cross-account isolation suite
 covering 13 write paths) · CI gate: lint, typecheck, test, build · 40 server
 actions.

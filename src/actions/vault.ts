@@ -129,11 +129,12 @@ export async function tailorVaultWithAI(
       orderBy: { createdAt: "desc" },
     });
 
-    // Education skips the model entirely — see tailoredResumeSchema.education.
-    const education = allItems
-      .filter((item) => item.type === "education")
-      .map((item) => ({ title: item.title, details: bulletsOf(item.bulletPoints) }));
-    const vaultItems = allItems.filter((item) => item.type !== "education");
+    // These skip the model entirely — see tailoredResumeSchema.education.
+    const asWritten = (type: string) =>
+      allItems
+        .filter((item) => item.type === type)
+        .map((item) => ({ title: item.title, details: bulletsOf(item.bulletPoints) }));
+    const vaultItems = allItems.filter((item) => ["experience", "project", "skill"].includes(item.type));
 
     if (vaultItems.length === 0) {
       return {
@@ -207,7 +208,9 @@ export async function tailorVaultWithAI(
       experiences: fromVault(picked, "experience", vaultItems),
       projects: fromVault(picked, "project", vaultItems),
       skills: skillsInVault(aiData.skills, vaultItems),
-      education,
+      education: asWritten("education"),
+      publications: asWritten("publication"),
+      leadership: asWritten("leadership"),
     };
     if (data.experiences.length + data.projects.length + data.skills.length === 0) {
       return {

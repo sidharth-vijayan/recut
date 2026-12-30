@@ -92,7 +92,7 @@ model VaultItem {
   id           String   @id @default(uuid())
   userId       String
   user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  type         String // "experience" | "project" | "skill" | "education"
+  type         String // "experience" | "project" | "skill" | "education" | "publication" | "leadership"
   title        String // e.g. "Senior Software Engineer at TechCorp"
   bulletPoints Json // Stores array of strings: string[]
   createdAt    DateTime @default(now())

@@ -1,11 +1,10 @@
 import { getVaultItems } from "@/actions/vault";
 import { VaultClient } from "@/components/dashboard/vault-client";
+import type { VaultItemType } from "@/lib/schemas";
 
 export const metadata = {
   title: "The Vault · Recut",
 };
-
-type VaultItemType = "experience" | "project" | "skill" | "education";
 
 export default async function VaultPage() {
   const result = await getVaultItems();

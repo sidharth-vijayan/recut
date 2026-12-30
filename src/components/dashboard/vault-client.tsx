@@ -3,11 +3,10 @@
 import { useState } from "react";
 import { getVaultItems, saveVaultItem, deleteVaultItem } from "@/actions/vault";
 import { Button } from "@/components/ui/button";
+import type { VaultItemType } from "@/lib/schemas";
 import { orError } from "@/lib/utils";
 import { Database, Plus, Trash2, Edit3, Check, Loader2, FolderHeart } from "lucide-react";
 import { toast } from "@/lib/store/toast";
-
-type VaultItemType = "experience" | "project" | "skill" | "education";
 
 /** Every per-type string in one place, so adding a type is one entry. */
 const TYPE_COPY: Record<VaultItemType, {
@@ -37,6 +36,18 @@ const TYPE_COPY: Record<VaultItemType, {
     titleLabel: "Degree, Institution & Years", titlePlaceholder: "e.g. B.Tech in Computer Science, MIT-WPU Pune (2023–2027)",
     bulletsLabel: "Details", bulletLabel: "Detail",
     bulletPlaceholder: "e.g. CGPA: 8.6 / 10",
+  },
+  publication: {
+    tab: "Publications", plural: "Publications",
+    titleLabel: "Paper Title", titlePlaceholder: "e.g. A Study of Retrieval in Small Models",
+    bulletsLabel: "Details", bulletLabel: "Detail",
+    bulletPlaceholder: "e.g. First Author. Then the venue, then DOI: https://doi.org/...",
+  },
+  leadership: {
+    tab: "Leadership", plural: "Leadership",
+    titleLabel: "Role at Club & Years, or an Award", titlePlaceholder: "e.g. Secretary at Coding Club (2024–2025)",
+    bulletsLabel: "Details", bulletLabel: "Detail",
+    bulletPlaceholder: "e.g. Ran a 200-person hackathon.",
   },
 };
 
@@ -284,8 +295,8 @@ export function VaultClient({ initialItems }: { initialItems: VaultItem[] }) {
                   {editingId ? "Edit Vault Item" : `Add to ${TYPE_COPY[formType].plural}`}
                 </h3>
                 <p className="text-xs text-muted-foreground mt-1">
-                  {formType === "education"
-                    ? "CGPA, honours, coursework. Printed exactly as written — the AI never rewrites education."
+                  {["education", "publication", "leadership"].includes(formType)
+                    ? "Printed on every tailored resume exactly as written. The AI never rewrites these."
                     : "Fill in your achievements. Use bullet points to highlight metrics."}
                 </p>
               </div>
