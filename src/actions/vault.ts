@@ -200,6 +200,7 @@ export async function tailorVaultWithAI(
       schema: tailoredResumeSchema,
       userId,
       label: "tailor",
+      thinkLess: true,
     });
 
     const picked = [...aiData.experiences, ...aiData.projects];

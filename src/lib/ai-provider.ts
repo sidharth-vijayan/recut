@@ -37,6 +37,8 @@ interface AIGenerateOptions {
   prompt: string;
   /** Whether to request JSON output (default: true) */
   jsonMode?: boolean;
+  /** See GenerateObjectOptions */
+  thinkLess?: boolean;
 }
 
 interface Metered {
@@ -91,6 +93,14 @@ async function generateWithGemini(opts: AIGenerateOptions): Promise<string> {
   return response.text;
 }
 
+/**
+ * Groq's free tier refuses a request whose prompt plus max_tokens passes 8,000,
+ * however short the answer turns out. A full Vault and a long job post are
+ * about 5,000, so ask for what is left. English runs near 4 characters a token.
+ */
+const groqOutputRoom = (prompt: string) =>
+  Math.min(4096, Math.max(2000, 7900 - Math.ceil(prompt.length / 3.7)));
+
 /** Groq via its OpenAI-compatible REST endpoint — no extra dependency needed. */
 async function generateWithGroq(opts: AIGenerateOptions): Promise<string> {
   const apiKey = process.env.GROQ_API_KEY;
@@ -100,7 +110,9 @@ async function generateWithGroq(opts: AIGenerateOptions): Promise<string> {
     model: "openai/gpt-oss-120b",
     messages: [{ role: "user", content: opts.prompt }],
     temperature: 0.3,
-    max_tokens: 4096,
+    max_tokens: groqOutputRoom(opts.prompt),
+    // Its hidden thinking comes out of max_tokens too.
+    ...(opts.thinkLess && { reasoning_effort: "low" }),
   };
 
   // JSON calls only: on a prose call this instruction wins over the prompt, and
@@ -229,6 +241,11 @@ interface GenerateObjectOptions<T> extends Metered {
   schema: z.ZodType<T>;
   /** Short name used in logs, e.g. "analyze" or "cover-letter". */
   label: string;
+  /**
+   * For prompts that carry the whole Vault: with full thinking a fuller Vault
+   * used 3,300 of the 4,096 output tokens and the answer was cut off.
+   */
+  thinkLess?: boolean;
 }
 
 /**
@@ -269,7 +286,7 @@ export async function generateAIObject<T>(
       // produced any. Fail over at once; repair is only for bad output.
       let text: string;
       try {
-        text = await PROVIDERS[name].run({ prompt, jsonMode: true });
+        text = await PROVIDERS[name].run({ prompt, jsonMode: true, thinkLess: opts.thinkLess });
         answered = true;
       } catch (error) {
         lastError = error;

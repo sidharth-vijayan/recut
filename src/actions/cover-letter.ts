@@ -106,6 +106,7 @@ export async function generateCoverLetter(
       schema: coverLetterSchema,
       userId,
       label: "cover letter",
+      thinkLess: true,
     });
 
     const told = sentencesFromVault(data.facts, lines, names);

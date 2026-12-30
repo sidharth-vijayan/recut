@@ -159,6 +159,18 @@ describe("Groq responses", () => {
     expect(text).not.toMatch(/json/i);
   });
 
+  it("asks a long prompt for no more output than the free tier has left", async () => {
+    groq.mockImplementation(async () => groqSays('{"score": 1}'));
+    await run();
+    await generateAIObject({ prompt: "x".repeat(18_000), schema, label: "test", userId: "u1", thinkLess: true });
+    const [short, long] = groq.mock.calls.map(([init]) => JSON.parse(String(init.body)));
+    expect(short.max_tokens).toBe(4096);
+    expect(short.reasoning_effort).toBeUndefined();
+    expect(long.max_tokens).toBeLessThan(8000 - 18_000 / 4);
+    expect(long.max_tokens).toBeGreaterThan(2500);
+    expect(long.reasoning_effort).toBe("low");
+  });
+
   it("replaces the hyphens and spaces that ATS and PDF fonts can't read", async () => {
     groq.mockResolvedValueOnce(groqSays("PCI\u2011DSS in 4.1\u202fs, 99.9\u202f% of 3\u202fservers — it’s done"));
     expect((await prose()).text).toBe("PCI-DSS in 4.1s, 99.9% of 3 servers — it’s done");
