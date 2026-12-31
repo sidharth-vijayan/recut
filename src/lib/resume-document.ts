@@ -1,10 +1,14 @@
 import "server-only";
 
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import {
   AlignmentType,
   BorderStyle,
   Document,
   ExternalHyperlink,
+  LineRuleType,
   Packer,
   Paragraph,
   TabStopType,
@@ -204,7 +208,7 @@ function rowsOf(type: EntryType, entry: Entry, isFirst: boolean): Row[] {
     const degree = [under, grade].filter(Boolean).join(", ");
     if (lines.length === 0) {
       const left = [bold(title), ...(place ? [{ text: `, ${place}` }] : []), ...(degree ? [{ text: " | " }, italic(degree)] : [])];
-      return [{ left, right, size: SIZE.body, above }];
+      if (widthOf(left) + widthOf(right) + 4 <= BODY_WIDTH) return [{ left, right, size: SIZE.body, above }];
     }
     return [...twoLines(title, degree, place, right, above), ...bullets()];
   }
@@ -265,25 +269,55 @@ const CONTENT_WIDTH = PAGE.width - PAGE.margin * 2;
 const INSET = { left: 3.5, right: 1.5, bullet: 8.5, text: 11.5 };
 const BODY_WIDTH = CONTENT_WIDTH - INSET.left - INSET.right;
 
-/**
- * How wide a run prints, leaving `doc` set to its type. jsPDF's own getTextWidth
- * counts kerning that it then does not print, and its letter widths are rounded
- * down by some 0.3%, so what follows would overlap.
- */
-function measure(doc: jsPDF, run: Run, size: number) {
-  doc.setFont("times", styleOf(run)).setFontSize(size);
-  return (doc.getStringUnitWidth(run.text, { doKerning: false }) * 1.0035 * size) / doc.internal.scaleFactor;
+/** Computer Modern, the LaTeX font, from the CM Unicode release. Licence: fonts/OFL.txt. */
+const FONT = "CMU Serif";
+// Spelled out in full so that the build sees the files and ships them.
+const FONT_FILES = {
+  normal: readFileSync(join(process.cwd(), "src/lib/fonts/cmu-serif-regular.ttf")),
+  bold: readFileSync(join(process.cwd(), "src/lib/fonts/cmu-serif-bold.ttf")),
+  italic: readFileSync(join(process.cwd(), "src/lib/fonts/cmu-serif-italic.ttf")),
+};
+
+function newPdf() {
+  const doc = new jsPDF({ unit: "mm", format: "a4" });
+  for (const [style, file] of Object.entries(FONT_FILES)) {
+    doc.addFileToVFS(`${style}.ttf`, file.toString("latin1"));
+    doc.addFont(`${style}.ttf`, FONT, style);
+  }
+  return doc;
 }
-const ruler = new jsPDF({ unit: "mm" });
+
+/** How wide a run prints, leaving `doc` set to its type. */
+const measure = (doc: jsPDF, run: Run, size: number) =>
+  doc.setFont(FONT, styleOf(run)).setFontSize(size).getTextWidth(run.text);
+const ruler = newPdf();
 const widthOf = (runs: Run[]) =>
   runs.reduce((sum, run) => sum + measure(ruler, { ...run, text: pdfSafe(run.text) }, SIZE.body), 0);
+/** Line height, as a multiple of the type size. */
+const LEADING = 1.16;
 const styleOf = (run: Run) => (run.bold ? "bold" : run.italics ? "italic" : "normal");
 
 // ---------------------------------------------------------------------------
 // DOCX
 // ---------------------------------------------------------------------------
 
-const FONT = "Times New Roman";
+/**
+ * The docx library embeds one file per font name, and Word would then fake the
+ * bold and italic. So hand it three files, and name them as one family here.
+ */
+const fontTable = (keys: readonly { fontKey: string }[]) =>
+  `<?xml version="1.0" encoding="UTF-8"?><w:fonts xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:font w:name="${FONT}"><w:altName w:val="Times New Roman"/><w:family w:val="roman"/><w:pitch w:val="variable"/>${[
+    "Regular",
+    "Bold",
+    "Italic",
+  ]
+    .map((style, i) => `<w:embed${style} r:id="rId${i + 1}" w:fontKey="{${keys[i].fontKey}}"/>`)
+    .join("")}</w:font></w:fonts>`;
+
+/** Keeps the font in the file when someone edits and saves it. The library has no option for this. */
+const SETTINGS =
+  '<?xml version="1.0" encoding="UTF-8"?><w:settings xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:embedTrueTypeFonts/><w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat></w:settings>';
+
 const twips = (mm: number) => Math.round(mm * 56.7);
 
 export async function buildResumeDocx(
@@ -291,7 +325,7 @@ export async function buildResumeDocx(
   rawContact: ResumeContact
 ): Promise<Buffer> {
   const [data, contact] = cleaned(rawData, rawContact, withoutControls);
-  // Times New Roman and the PDF's Times take the same room, so what fits there fits here.
+  // The same font takes the same room, so what fits the PDF's page fits here.
   const { scale } = fitted(...cleaned(rawData, rawContact, pdfSafe));
 
   const print = (runs: Run[], size: number) =>
@@ -300,17 +334,24 @@ export async function buildResumeDocx(
       return url ? new ExternalHyperlink({ link: url, children: [run] }) : run;
     });
 
+  // Word would use the font's own line height, which is a fifth taller than the PDF's.
+  const line = (size: number) => ({ line: Math.round(size * scale * LEADING * 20), lineRule: LineRuleType.EXACT });
+
   const children: Paragraph[] = [
-    new Paragraph({ alignment: AlignmentType.CENTER, children: print([bold(contact.name)], SIZE.name) }),
+    new Paragraph({
+      alignment: AlignmentType.CENTER,
+      spacing: line(SIZE.name),
+      children: print([bold(contact.name)], SIZE.name),
+    }),
     ...contactRows(contact).map(
-      (row) => new Paragraph({ alignment: AlignmentType.CENTER, children: print(linkRuns(row), SIZE.body) })
+      (row) => new Paragraph({ alignment: AlignmentType.CENTER, spacing: line(SIZE.body), children: print(linkRuns(row), SIZE.body) })
     ),
   ];
 
   for (const { heading, rows } of sectionsOf(data)) {
     children.push(
       new Paragraph({
-        spacing: { before: twips(2 * scale), after: twips(0.8 * scale) },
+        spacing: { ...line(SIZE.heading), before: twips(2 * scale), after: twips(0.8 * scale) },
         keepNext: true,
         border: { bottom: { color: "000000", space: 1, style: BorderStyle.SINGLE, size: 4 } },
         children: [new TextRun({ text: heading, smallCaps: true, size: Math.round(SIZE.heading * scale * 2), font: FONT })],
@@ -320,7 +361,7 @@ export async function buildResumeDocx(
       children.push(
         new Paragraph({
           keepNext: !row.bullet && rows[i + 1]?.bullet,
-          spacing: { before: twips((row.above ?? 0) * scale) },
+          spacing: { ...line(row.size), before: twips((row.above ?? 0) * scale) },
           tabStops: [{ type: TabStopType.RIGHT, position: twips(CONTENT_WIDTH - INSET.right) }],
           ...(row.bullet
             ? { bullet: { level: 0 }, indent: { left: twips(INSET.text), hanging: twips(INSET.text - INSET.bullet) } }
@@ -339,14 +380,21 @@ export async function buildResumeDocx(
     size: { width: twips(PAGE.width), height: twips(PAGE.height) },
     margin: { top: margin, bottom: margin, left: margin, right: margin },
   };
-  return Packer.toBuffer(new Document({ sections: [{ properties: { page }, children }] }));
+  const doc = new Document({
+    fonts: Object.entries(FONT_FILES).map(([style, file]) => ({ name: `cmu-serif-${style}`, data: file })),
+    sections: [{ properties: { page }, children }],
+  });
+  return Packer.toBuffer(doc, undefined, [
+    { path: "word/fontTable.xml", data: fontTable(doc.FontTable.fontOptionsWithKey) },
+    { path: "word/settings.xml", data: SETTINGS },
+  ]);
 }
 
 // ---------------------------------------------------------------------------
 // PDF
 // ---------------------------------------------------------------------------
 
-/** Everything except the Windows-1252 characters the built-in PDF font has. */
+/** Everything except the Windows-1252 characters, all of which the font has. */
 const OUTSIDE_PDF_FONT =
   /[^\n\x20-\x7e\xa1-\xff\u0152\u0153\u0160\u0161\u0178\u017d\u017e\u0192\u02c6\u02dc\u2013\u2014\u2018-\u201a\u201c-\u201e\u2020-\u2022\u2026\u2030\u2039\u203a\u20ac\u2122]/gu;
 
@@ -370,12 +418,12 @@ const PDF_SWAPS: Record<string, string> = {
 };
 
 /**
- * One character the PDF font lacks makes jsPDF write that whole line as two-byte
- * text, which prints spread out and copies as garbage. So nothing outside the
+ * jsPDF silently leaves out a character the font lacks. So nothing outside the
  * font may reach it: swap it, or drop a letter's accent, or print a visible "?".
  *
- * ponytail: other scripts and emoji become "?". Embed a Unicode font if someone
- * needs them; the Word file already keeps every character.
+ * ponytail: other scripts and emoji become "?". The font does have Greek, Cyrillic
+ * and more accents, so widen the list above if someone needs them; the Word file
+ * already keeps every character.
  */
 function pdfSafe(text: string): string {
   return withoutControls(text)
@@ -410,10 +458,10 @@ function fitted(data: TailoredResumeData, contact: ResumeContact) {
 }
 
 function draw(data: TailoredResumeData, contact: ResumeContact, scale: number) {
-  const doc = new jsPDF({ unit: "mm", format: "a4" });
+  const doc = newPdf();
   const { margin } = PAGE;
   /** Height of a printed line, and how far down it the letters stand. */
-  const high = (size: number) => size * scale * 0.3528 * 1.16;
+  const high = (size: number) => size * scale * 0.3528 * LEADING;
   const base = (size: number) => y + high(size) * 0.78;
   const width = (run: Run, size: number) => measure(doc, run, size * scale);
   const total = (runs: Run[], size: number) => runs.reduce((sum, run) => sum + width(run, size), 0);
